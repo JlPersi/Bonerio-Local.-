@@ -536,9 +536,10 @@ window.BLBND = (function () {
     if (chg) { DS.forEach(function (d, i) { d.data = init[i]; }); ch.config.options.animation = false; } // primero se dibuja como estaba...
     requestAnimationFrame(function () {
       if (!ch.canvas) return;
+      act = act.filter(function (e) { var m = ch.getDatasetMeta(e.datasetIndex); return m && m.controller && !m.hidden && m.data && m.data[e.index]; }); // sólo puntos que existen en el gráfico nuevo: si no, el tooltip se rompe (getLabelAndValue)
       if (act.length && pos) try { ch.setActiveElements(act); ch.tooltip.setActiveElements(act, pos); } catch (e) { }
       if (chg) { DS.forEach(function (d, i) { d.data = nw[i]; }); ch.config.options.animation = { duration: 450, easing: 'easeOutCubic' }; ch.$mv = { t0: Date.now(), from: init }; } // ...y cada punto se mueve a su lugar nuevo
-      ch.update();
+      try { ch.update(); } catch (e) { try { ch.setActiveElements([]); ch.tooltip.setActiveElements([], { x: 0, y: 0 }); ch.update(); } catch (x) { } }
       back();
     });
   } });
