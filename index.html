@@ -6649,7 +6649,8 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       var n = S.n, w = ST.w === 0 ? n - 1 : Math.min(ST.w, n - 1), a0 = n - w, b = lastV(S.MEP, a0 - 1), e = lastV(S.MEP, n - 1), D = S.dates;
       sub.innerHTML = 'Serie diaria de AL30 en pesos, MEP (AL30D) y cable (AL30C) desde el ' + fr(D[0]) + ' y oficial del BCRA (A3500).' + (S.live ? ' Incluye la rueda de hoy, ' + (liveOpen() ? 'todavía incompleta.' : 'ya cerrada.') : ST.live && !mktStarted() ? ' Hoy no hay rueda o todavía no empezó: se muestra hasta el ' + fr(D[D.length - 1]) + '.' : '') + '<span class="xp"> Cuánto se pagó el dólar en el mercado de bonos, cuánta brecha hubo con el oficial y hacia dónde fue la plata: de pesos a dólares o al revés.</span>';
       var ch = function (Y, i0, i1) { return Y[i0] > 0 && Y[i1] > 0 ? Y[i1] / Y[i0] - 1 : null; };
-      var bM = function (i) { return S.MEP[i] / S.OF[i] - 1; }, bC = function (i) { return S.CCL[i] / S.OF[i] - 1; }, cj = function (i) { return S.CCL[i] / S.MEP[i] - 1; };
+      var CA = function (i) { if (i === n - 1 && S.live && ADR) return ADR.vw; for (var k = i; k >= Math.max(0, i - 3); k--) { var s0 = S.snap[D[k]]; if (s0 && s0.ccl && s0.ccl.vw > 0) return s0.ccl.vw; } return S.CCL[i]; }; // el CCL de las tarjetas es el de acciones (como el índice CCL de BYMA); sin dato, el del AL30
+      var bM = function (i) { return S.MEP[i] / S.OF[i] - 1; }, bC = function (i) { return CA(i) / S.OF[i] - 1; }, cj = function (i) { return CA(i) / S.MEP[i] - 1; };
       // período: flujo neto estimado de cada pata
       var fM = sumR(S.fM, a0, n), fC = sumR(S.fC, a0, n);
       var adrV = ADR ? ADR.vw : null, adrD = null; if (!adrV) { var sk = Object.keys(S.snap).sort(); for (var q = sk.length - 1; q >= 0; q--) if (S.snap[sk[q]].ccl && S.snap[sk[q]].ccl.vw > 0) { adrV = S.snap[sk[q]].ccl.vw; adrD = sk[q]; break; } }
@@ -6663,12 +6664,12 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       var em = function (x, txt) { return x == null || !isFinite(x) || !txt ? '' : '<em class="' + (x > 0 ? 'up' : x < 0 ? 'dn' : 'mu') + '">' + txt + '</em>'; };
       var chip = function (t, v, s, x, txt, sp) { return '<div class="rchip"><small>' + t + '</small><div class="v"><b>' + v + '</b>' + em(x, txt) + '</div><span>' + s + '</span>' + (sp ? spk(sp) : '') + '</div>'; }, vs = w === 1 ? 'vs. la rueda anterior' : 'en ' + w + ' ruedas';
       var pct = function (Y) { var c = ch(Y, b, e); return [c, sg((c || 0) * 100, 2) + '%']; }, dpp = function (f) { var d = f(e) - f(b); return [d, pp(d)]; }, cum = 0;
-      var cM = pct(S.MEP), cC = pct(S.CCL), cO = pct(S.OF), dM = dpp(bM), dC = dpp(bC), dJ = dpp(cj);
+      var cM = pct(S.MEP), cC = (function () { var c = CA(b) > 0 ? CA(e) / CA(b) - 1 : null; return [c, sg((c || 0) * 100, 2) + '%']; })(), cC3 = pct(S.CCL), cO = pct(S.OF), dM = dpp(bM), dC = dpp(bC), dJ = dpp(cj);
       document.getElementById('dxChips').innerHTML =
         chip('MEP (AL30)', P$(S.MEP[e]), vs, cM[0], cM[1], ser(function (i) { return S.MEP[i]; })) +
-        chip('CCL (AL30)', P$(S.CCL[e]), vs, cC[0], cC[1], ser(function (i) { return S.CCL[i]; })) +
+        chip('CCL (acciones)', P$(CA(e)), vs + (e === n - 1 && S.live && ADR ? ' · en vivo, ' + ADR.n + ' papeles' : ''), cC[0], cC[1], ser(CA)) +
         chip(S.ofMay && e === n - 1 ? 'Oficial (mayorista)' : 'Oficial (A3500)', P$(S.OF[e]), vs + (S.ofMay && e === n - 1 ? ' · el A3500 de hoy lo publica el BCRA a la noche' : S.OFd[e] && S.OFd[e] < D[e] ? ' · dato del ' + fr(S.OFd[e]) : ''), cO[0], cO[1], ser(function (i) { return S.OF[i]; })) +
-        (adrV ? chip('CCL de acciones', P$(adrV), (ADR ? 'en vivo, ' + ADR.n + ' papeles' : 'cierre del ' + fr(adrD)) + ' · ' + sg((adrV / S.CCL[e] - 1) * 100, 1) + '% vs. AL30') : '') +
+        chip('CCL vía AL30', P$(S.CCL[e]), vs + ' · ' + sg((S.CCL[e] / CA(e) - 1) * 100, 1) + '% vs. acciones', cC3[0], cC3[1], ser(function (i) { return S.CCL[i]; })) +
         chip('Brecha MEP', PC(bM(e)), vs, dM[0], dM[1], ser(bM)) +
         chip('Brecha CCL', PC(bC(e)), vs, dC[0], dC[1], ser(bC)) +
         chip('Canje CCL/MEP', PC(cj(e)), vs, dJ[0], dJ[1], ser(cj)) +
@@ -16501,7 +16502,9 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     [/^brecha (mep|ccl)$/, 'Brecha: cuánto más caro está ese dólar que el oficial, en %.'],
     [/^(neto \(us\$ m\)|flujo neto estimado)$/, 'Neto: estimación de cuántos dólares se compraron (+) o vendieron (−) en AL30D (MEP) y AL30C (cable). A lo operado en cada uno se le pone el signo según cómo se movió su dólar contra las 60 ruedas anteriores: si subió más de lo normal, cuenta como compra; si bajó, como venta. Hasta medio desvío no cuenta, y desde ahí cuenta una parte que crece con el movimiento, sin llegar nunca a todo el monto. Es una estimación: el mercado no publica quién compra y quién vende.'],
     [/^canje( ccl\/mep)?$/, 'Canje: cuánto más vale el dólar cable (afuera) que el MEP (en una cuenta local), en %.'],
-    [/^(ccl|ccl \(al30\)|ccl de acciones)$/, 'CCL (contado con liquidación): el dólar que surge de comprar un activo en pesos y venderlo en dólares afuera. Queda en una cuenta del exterior.'],
+    [/^(ccl|ccl \(al30\)|ccl de acciones|ccl · acciones)$/, 'CCL (contado con liquidación): el dólar que surge de comprar un activo en pesos y venderlo en dólares afuera. Queda en una cuenta del exterior.'],
+    [/^ccl \(acciones\)$/, 'CCL de acciones: el dólar cable que surge de las acciones con ADR (precio en pesos contra el ADR en Nueva York), promedio ponderado por volumen. Es el mismo criterio que el índice CCL de BYMA.'],
+    [/^ccl vía al30$/, 'CCL vía AL30: AL30 en pesos dividido AL30C (cable). Lo mueve mucho la operatoria con bonos, por eso puede separarse del de acciones.'],
     [/^(mep|mep \(al30\)|d[oó]lar mep · al30|byma mep)$/, 'MEP (dólar bolsa): el dólar que surge de comprar un bono en pesos y venderlo en dólares en el país. Es legal y sin cupo.'],
     [/^(oficial|oficial \(a3500\)|oficial · a3500|d[oó]lar a3500)$/, 'A3500: el tipo de cambio mayorista oficial que publica el BCRA. Es la referencia de los dollar linked y de los futuros.'],
     [/^riesgo pa[ií]s$/, 'Riesgo país: cuánto más rinden los bonos argentinos en dólares que los del Tesoro de EE.UU., en puntos básicos.'],
