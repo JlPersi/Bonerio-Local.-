@@ -595,6 +595,30 @@ window.BLBND = (function () {
     document.body.appendChild(ov); document.documentElement.style.overflow = 'hidden'; document.addEventListener('keydown', key);
     requestAnimationFrame(function () { resize(box); }); ov.querySelector('#ampX').focus({ preventScroll: true });
   }
+  window.ampSnap = function (box, scale) { // la imagen de un solo gráfico, armada como la ventana de Ampliar: ancho fijo, título arriba y la marca; no depende del ancho de la pantalla
+    return new Promise(function (ok, ko) {
+      var cv = box && box.querySelector('canvas'), ch = cv && Chart.getChart(cv); if (!ch) { ko(new Error('sin gráfico')); return; }
+      close(); var W = 1400, H = 740, s = scale || 2, t = heading(box), cs = getComputedStyle(box), ph = document.createElement('div'), css0 = box.style.cssText;
+      ph.style.height = box.offsetHeight + 'px'; ph.style.marginTop = cs.marginTop; ph.style.marginBottom = cs.marginBottom;
+      var hold = document.createElement('div'); hold.setAttribute('data-html2canvas-ignore', 'true'); hold.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + W + 'px;height:' + H + 'px';
+      document.body.appendChild(hold); box.parentNode.insertBefore(ph, box); hold.appendChild(box); box.style.cssText = css0 + ';position:absolute;inset:0;width:auto;height:auto;max-width:none;margin:0';
+      var L = ch.options.layout || (ch.options.layout = {}), p = L.padding, P = typeof p === 'number' ? { top: p, right: p, bottom: p, left: p } : Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, p || {}), d0 = ch.options.devicePixelRatio;
+      P.top += 34; L.padding = P; ch.$amp = 1; ch.options.devicePixelRatio = s;
+      var back = function () { ch.$amp = 0; L.padding = p; ch.options.devicePixelRatio = d0; box.style.cssText = css0; if (ph.parentNode) ph.parentNode.replaceChild(box, ph); hold.remove(); try { ch.resize(); ch.update('none'); } catch (e) { } };
+      try { ch.resize(); ch.update('none'); } catch (e) { back(); ko(e); return; }
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        try {
+          var v = function (k, d) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || d; }, pad = 22, hh = t ? 40 : 0, o = document.createElement('canvas'), x = o.getContext('2d'), ff = getComputedStyle(document.body).fontFamily;
+          o.width = (W + 2 * pad) * s; o.height = (H + hh + 2 * pad) * s; x.scale(s, s);
+          x.fillStyle = v('--card', '#fff'); x.fillRect(0, 0, W + 2 * pad, H + hh + 2 * pad);
+          if (t) { x.fillStyle = v('--tx', '#111'); x.font = '700 17px ' + ff; x.textBaseline = 'middle'; x.fillText(t, pad, pad + 14); }
+          x.strokeStyle = v('--bd', '#ddd'); x.lineWidth = 1; x.beginPath(); if (x.roundRect) x.roundRect(pad + 0.5, pad + hh + 0.5, W - 1, H - 1, 10); else x.rect(pad + 0.5, pad + hh + 0.5, W - 1, H - 1); x.stroke();
+          x.drawImage(cv, pad + cv.offsetLeft, pad + hh + cv.offsetTop, cv.clientWidth, cv.clientHeight);
+          back(); ok(o);
+        } catch (e) { back(); ko(e); }
+      }); });
+    });
+  };
   var add = function (cv) {
     var box = cv && cv.parentNode; if (!box || box.nodeType !== 1 || box === document.body) return;
     for (var i = 0; i < box.children.length; i++) if (box.children[i].className === 'ampb') return;
@@ -10864,13 +10888,14 @@ window.addEventListener('load', function(){ window.loadCloses(); });
     if (multi) job = multiJob(multi);
     else {
       var card = document.getElementById(id), hid = [];
-      if (mode !== 'both') hid = hideSet(card, mode);
-      var ks = /^c[\d.]+$/.test(mode) ? mode.slice(1).split('.') : [], k = ks.length === 1 ? +ks[0] : -1, cs = k >= 0 ? charts(card) : [];
+      var ks = /^c[\d.]+$/.test(mode) ? mode.slice(1).split('.') : [], k = ks.length === 1 ? +ks[0] : -1, cs = charts(card), one = window.ampSnap ? (k >= 0 ? cs[k] : mode === 'chart' && cs.length === 1 ? cs[0] : null) : null; // un solo gráfico: sale como en Ampliar, con ancho fijo
+      if (mode !== 'both' && !one) hid = hideSet(card, mode);
       job = { id: id, hid: hid, fname: name + (ks.length > 1 ? '_' + ks.length + '_graficos' : k >= 0 && cs[k] ? '_' + slug(cname(cs[k], k, card)) : mode === 'chart' ? '_grafico' : mode === 'table' ? '_tabla' : (card.querySelector('canvas') && card.querySelector('table') ? '_completo' : '')) };
     }
     var fname = job.fname, end = function () { if (job.tmp) job.tmp.removeAttribute('id'); if (job.p1) job.p1.removeAttribute('data-dlpad1'); };
+    if (!multi && one) { var pr1 = window.ampSnap(one.parentNode, scale || 2); if (act === 'png') { pr1.then(function (cv) { window.saveCanvasPng(cv, fname); }, fail); return; } }
     if (act === 'png') { Promise.resolve(orig(job.id, fname, scale, job.hid, job.cl)).then(end, end); return; }
-    var pr = window.snapshotCanvas(job.id, scale, job.hid, job.cl); pr.then(end, end);
+    var pr = !multi && one ? pr1 : window.snapshotCanvas(job.id, scale, job.hid, job.cl); pr.then(end, end);
     if (act === 'copy') { // el portapapeles se pide ya, dentro del clic, con la imagen como promesa (Safari lo exige)
       toast('Generando la imagen…', null, 0);
       var copied = function () { toast('Imagen copiada. Pegala con Ctrl+V (o mantené apretado y Pegar) en WhatsApp: llega como foto.'); };
