@@ -11772,7 +11772,7 @@ window.USTX = (function () {
   var card = function (id, t, go, sub, body) { return '<div class="card hm-c" data-norf id="' + id + '"><h3>' + t + (go ? '<a data-go="' + go + '">Ver más →</a>' : '') + '</h3>' + (sub ? '<p class="qs">' + sub + '</p>' : '') + body + '</div>'; };
   home.innerHTML =
     '<div class="hm-hero"><div><h2>El mercado de hoy</h2><p id="hmSub">Lo más importante de la renta fija argentina en una pantalla. Tocá cualquier tarjeta para ver el detalle.</p></div><button class="icon-btn" id="hmDl" data-html2canvas-ignore="true" title="Descargar el Inicio completo en HD (para compartir)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button></div>' +
-    '<div class="hm-k">' + MK('rp', 'Riesgo país', 'curva:rpCard') + MK('mep', 'Dólar MEP · AL30', 'dol') + MK('ccl', 'CCL', 'dol') + MK('ofi', 'Oficial · A3500', 'dol') + MK('tam', 'TAMAR · TNA', 'pesos') + '</div>' +
+    '<div class="hm-k">' + MK('rp', 'Riesgo país', 'curva:rpCard') + MK('mep', 'Dólar MEP · AL30', 'dol') + MK('ccl', 'CCL · acciones', 'dol') + MK('ofi', 'Oficial · A3500', 'dol') + MK('tam', 'TAMAR · TNA', 'pesos') + '</div>' +
     card('hmOPP', 'Oportunidades que detecta la página', '', 'Señales calculadas con los precios de ahora. Tocá una para ir a su pestaña. No son recomendaciones de inversión.', '<div id="hmOPPb"><p class="qs">Calculando…</p></div>') +
     '<div class="hm-g">' +
       card('hmRP', 'Riesgo país', 'curva:rpCard', '', '<div class="hm-per" id="hmRPp"><button data-n="21">1M</button><button data-n="63">3M</button><button data-n="126" class="on">6M</button><button data-n="252">1A</button></div><div class="hm-ch"><canvas id="hmRPc"></canvas></div>') +
@@ -11837,6 +11837,15 @@ window.USTX = (function () {
   var chg = function (a, b, d, bad) { if (!(a > 0) || !(b > 0)) return ''; var x = (a / b - 1) * 100, c = Math.abs(x) < 0.005 ? 'eq' : (x > 0) !== !!bad ? 'up' : 'dn'; return '<span class="' + c + '">' + (x > 0 ? '▲ +' : x < 0 ? '▼ ' : '') + nf(x, d == null ? 2 : d) + '%</span>'; };
   var chgPb = function (a, b, bad) { if (a == null || b == null) return ''; var x = a - b, c = Math.abs(x) < 0.5 ? 'eq' : (x > 0) !== !!bad ? 'up' : 'dn'; return '<span class="' + c + '">' + (x > 0 ? '▲ +' : x < 0 ? '▼ ' : '') + nf(x, 0) + ' pb</span>'; };
 
+  window.cclAdrLive = function (cb) { // CCL de acciones en vivo (data912): promedio ponderado por volumen, igual que el de la pestaña Dólar y el que se guarda cada día
+    if (window.CCLADR && window.CCLADR.busy) return; window.CCLADR = Object.assign(window.CCLADR || { t: 0 }, { busy: 1 });
+    fetch('https://data912.com/live/ccl', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (rows) {
+      var ok = (rows || []).filter(function (r) { return r && r.CCL_close > 0 && r.ars_volume > 0; }); if (ok.length < 5) throw 0;
+      var v = ok.reduce(function (s, r) { return s + r.ars_volume; }, 0), dA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+      window.CCLADR = { vw: ok.reduce(function (s, r) { return s + r.CCL_close * r.ars_volume; }, 0) / v, n: ok.length, t: Date.now(), d: dA };
+      if (cb) cb();
+    }).catch(function () { window.CCLADR = { t: Date.now(), d: '' }; });
+  };
   function tiles() {
     var D = DATA || {}, dl = D.dl, ix = D.ix;
     var rp = window.RIESGO_PAIS; if (rp && rp.length) { var a = rp[rp.length - 1], b = rp[rp.length - 2]; tile('rp', nf(a[1]) + ' pb', b ? chgPb(a[1], b[1], true) + ' <span class="eq">vs ' + dmy(b[0]) + '</span>' : '', 'Dato del ' + dmy(a[0]), rp.slice(-90).map(function (x) { return x[1]; }), '#ff6b8b'); }
@@ -11847,9 +11856,10 @@ window.USTX = (function () {
       var q = window.PXQ || {}, qa = q.AL30, qd = q.AL30D, qc = q.AL30C, ok = function (x) { return x && x.c > 0; }, pv = function (x) { return x && x.pct != null && x.pct > -100 ? x.c / (1 + x.pct / 100) : null; };
       var mN = mp(L), mP = mp(Pv), cN = cc(L), cP = cc(Pv); // en vivo (data912, cada 30 s): MEP = AL30 / AL30D y CCL = AL30 / AL30C, como en la pestaña Dólar; contra el cierre anterior
       if (ok(qa) && ok(qd)) { mN = qa.c / qd.c; mP = pv(qa) && pv(qd) ? pv(qa) / pv(qd) : mP; }
-      if (ok(qa) && ok(qc)) { cN = qa.c / qc.c; cP = pv(qa) && pv(qc) ? pv(qa) / pv(qc) : null; }
+      var cA = ok(qa) && ok(qc) ? qa.c / qc.c : null, AD = window.CCLADR; if (AD && Date.now() - AD.t < 300000 && L && AD.d >= L[0]) { if (AD.d > L[0]) cP = cN; cN = AD.vw; } /* el CCL de la tarjeta es el de acciones (como el índice CCL de BYMA), en vivo con data912 y su serie de cierres; el del AL30 va abajo, con el canje */
+      if (!AD || Date.now() - AD.t > 85000) window.cclAdrLive(function () { if (home.classList.contains('active')) tiles(); });
       if (mN) tile('mep', '$ ' + nf(mN, 2), chg(mN, mP), o1 ? 'Brecha con el oficial: ' + nf((mN / o1 - 1) * 100, 1) + '%' : '', dd.map(mp).concat(mN !== mp(L) ? [mN] : []), '#5cc8ff');
-      if (cN) tile('ccl', '$ ' + nf(cN, 2), chg(cN, cP), mN ? 'Canje con el MEP: ' + nf((cN / mN - 1) * 100, 1) + '%' : '', dd.map(cc).concat(cN !== cc(L) ? [cN] : []), '#2fd4a7');
+      if (cN) tile('ccl', '$ ' + nf(cN, 2), chg(cN, cP), cA && mN ? 'Vía AL30: $ ' + nf(cA, 2) + ' · canje ' + nf((cA / mN - 1) * 100, 1) + '%' : mN ? 'Canje con el MEP: ' + nf((cN / mN - 1) * 100, 1) + '%' : '', dd.map(cc).concat(cN !== cc(L) ? [cN] : []), '#2fd4a7');
       var ofD = of.length ? of[of.length - 1][0] : '', ofs = 'Comunicación A3500 · ' + dmy(ofD);
       if (MAYD && MAYD.d > ofD && (!L || MAYD.d >= L[0])) { o0 = oA; o1 = MAYD.v; ofs = 'Mayorista del ' + dmy(MAYD.d) + ' · el A3500 de hoy lo publica el BCRA a la noche'; } // sin el A3500 de hoy: el mayorista en vivo (Ámbito)
       if (o1) tile('ofi', '$ ' + nf(o1, 2), chg(o1, o0), ofs, of.map(function (x) { return x[1]; }).concat(MAYD && MAYD.d > ofD ? [MAYD.v] : []), '#5cc8ff');
