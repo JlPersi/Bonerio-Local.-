@@ -5554,7 +5554,8 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   }
   function dl(id, name, tt) { return '<button class="icon-btn" data-html2canvas-ignore="true" style="flex:none" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'' + id + '\', \'' + name + '\')" title="' + tt + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>'; }
   var HD = 'display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px';
-  function unit() { return ST.met === 'v' ? 'VN' : (ST.cur === 'D' || ST.cur === 'C') ? 'US$' : '$'; }
+  function cH(s) { return (ST.cur === 'all' ? 'PDC' : ST.cur).indexOf(s) >= 0; } // las especies de la moneda elegida (una o varias: con pesos, MEP y cable pasan a pesos; sin pesos, todo en US$)
+  function unit() { return ST.met === 'v' ? 'VN' : !cH('P') ? 'US$' : '$'; }
   function mon(v) { // todos los montos en millones, como el eje del gráfico
     var a = Math.abs(v), u = unit(); if (v == null || !isFinite(v)) return 'n/a'; var s = nf(v / 1e6, a >= 1e6 || !a ? 0 : 2) + ' M'; return u === 'VN' ? s + ' VN' : u + ' ' + s; }
 
@@ -5562,12 +5563,12 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   function entities() {
     var map = {}, t, o, i, e;
     for (t in T) {
-      o = T[t]; if (ST.cur !== 'all' && o.s !== ST.cur) continue;
+      o = T[t]; if (!cH(o.s)) continue;
       var m = meta(t, o.s); if (!fHas(m.fam)) continue;
       var key = ST.view === 'bono' ? m.base : t;
       e = map[key] || (map[key] = { key: key, base: m.base, fam: m.fam, tk: [], M: new Float64Array(n), px: null, pr: -1, sp: '' });
       e.tk.push(t); e.sp += (e.sp.indexOf(o.s) < 0 ? o.s : '');
-      var fx = ST.cur === 'all' ? (o.s === 'D' ? MEP : o.s === 'C' ? CCL : null) : null;
+      var fx = cH('P') ? (o.s === 'D' ? MEP : o.s === 'C' ? CCL : null) : null;
       for (i = 0; i < n; i++) e.M[i] += ST.met === 'v' ? o.V[i] : (fx ? o.E[i] * fx[i] : o.E[i]);
       if (HORA && HORA.j != null && o.EF != null) { var jh = HORA.j; e.MF = e.MF || {}; e.MF[jh] = (e.MF[jh] || 0) + (ST.met === 'v' ? o.VF : (fx ? o.EF * fx[jh] : o.EF)); } // la rueda anterior completa (la comparación usa la recortada a la misma hora)
       var rk = o.s === 'D' ? 3 : o.s === 'P' ? 2 : 1; if (rk > e.pr) { e.pr = rk; e.px = o.C; e.pxs = o.s; }
@@ -5645,7 +5646,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       '<div class="rc rs"><label>Período<select id="vlW">' + PERIODS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="vlRg" style="display:none">Desde<input type="date" id="vlD0"></label><label class="vlRg" style="display:none">Hasta<input type="date" id="vlD1"></label>' +
       '<label>Familia<select id="vlF"><option value="all">Todas</option>' + FPRE.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + FORD.map(function (f) { return '<option value="' + f + '">' + FAMS[f][0] + '</option>'; }).join('') + '<option value="*">Elegir varias…</option></select></label>' +
-      '<label title="Todo en pesos: el monto de las especies MEP y Cable se pasa a pesos con el dólar implícito del AL30 y otros bonos">Moneda<select id="vlC"><option value="all">Todo en pesos</option><option value="P">Solo especie en pesos</option><option value="D">Solo MEP (US$)</option><option value="C">Solo Cable (US$)</option></select></label>' +
+      '<label title="Todo en pesos: el monto de las especies MEP y Cable se pasa a pesos con el dólar implícito del AL30 y otros bonos">Moneda<select id="vlC"><option value="all">Todo en pesos</option><option value="P">Solo especie en pesos</option><option value="D">Solo MEP (US$)</option><option value="C">Solo Cable (US$)</option><option value="PD">Pesos + MEP (en pesos)</option><option value="PC">Pesos + Cable (en pesos)</option><option value="DC">MEP + Cable (US$)</option></select></label>' +
       '<label>Medida<select id="vlM"><option value="e">Monto operado</option><option value="v">Nominal (VN)</option></select></label>' +
       '<label title="Por bono suma las especies de un mismo bono (por ejemplo AL30, AL30D y AL30C); por especie las muestra separadas">Agrupar<select id="vlV"><option value="bono">Por bono</option><option value="esp">Por especie</option></select></label>' +
       '<label class="ck"><input type="checkbox" id="vlL"> Incluir la rueda de hoy</label><label id="vlLPw" style="display:none" title="La rueda en curso está incompleta: «Proyectada al cierre» la lleva a día completo con el ritmo de la rueda anterior a esta misma hora (qué parte de su volumen ya se había operado)">Hoy<select id="vlLP"><option value="hora">Contra la anterior a la misma hora</option><option value="ahora">Hasta ahora, contra la anterior completa</option><option value="proy">Proyectada al cierre (misma hora de ayer)</option></select></label></div>' +
@@ -6064,7 +6065,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var box = document.getElementById('vlVs'); if (!box) return;
     var by = {}, t, i; for (t in T) { if (meta(t, T[t].s).base === e.base) (by[T[t].s] = by[T[t].s] || []).push(t); }
     var ss = ['P', 'D', 'C'].filter(function (k) { return by[k]; }); if (!ss.length) { box.innerHTML = ''; return; }
-    var s = ss.indexOf(VSP) >= 0 ? VSP : ss.indexOf(ST.cur) >= 0 ? ST.cur : ss.indexOf('C') >= 0 ? 'C' : ss[0], u = s === 'P' ? '$' : 'US$';
+    var s = ss.indexOf(VSP) >= 0 ? VSP : ss.indexOf(ST.cur) >= 0 ? ST.cur : ST.cur !== 'all' && ss.indexOf(ST.cur.charAt(ST.cur.length - 1)) >= 0 ? ST.cur.charAt(ST.cur.length - 1) : ss.indexOf('C') >= 0 ? 'C' : ss[0], u = s === 'P' ? '$' : 'US$';
     var NM = { P: 'Pesos', D: 'Dólar MEP', C: 'Dólar cable' }, tk = by[s].slice().sort(function (a, b) { return a.length - b.length; })[0];
     if (VCI == null) { VCI = false; fetch('data/volumen_ci.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { VCI = (j && j.d) || {}; var b = document.getElementById('vlVs'); if (b && b.isConnected && VLQ !== '24') volSp(e); }, function () { VCI = {}; }); }
     var CI = VCI || {}, cd = Object.keys(CI).sort(), ci0 = cd.length ? DATES.indexOf(cd[0]) : -1; /* contado inmediato: se guarda desde que se toma por Primary */
@@ -6108,7 +6109,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     Object.keys(q).forEach(function (t) {
       var o = q[t]; if (!o || !(o.bid > 0) || !(o.ask > 0) || o.ask < o.bid) return;
       var s = /[DC]$/.test(t) && q[t.slice(0, -1)] ? t.slice(-1) : 'P', m = meta(t, s); if (m.fam === 'acc' || m.fam === 'oth') return;
-      if (ST.fam !== 'all' && m.fam !== ST.fam) return; if ((ST.cur === 'P' || ST.cur === 'D' || ST.cur === 'C') && s !== ST.cur) return;
+      if (ST.fam !== 'all' && m.fam !== ST.fam) return; if (!cH(s)) return;
       var mid = (o.bid + o.ask) / 2, sp = (o.ask - o.bid) / mid * 100, pb = o.qb > 0 ? o.qb * o.bid / 100 : 0, pa = o.qa > 0 ? o.qa * o.ask / 100 : 0, ad = A ? A[m.base] || 0 : null;
       var lv = sp <= 0.3 && (ad == null || ad >= 1e9) ? 'Alta' : sp <= 1 && (ad == null || ad >= 1e8) ? 'Media' : 'Baja';
       rows.push({ t: t, fam: m.fam, s: s, bid: o.bid, ask: o.ask, sp: sp, qb: o.qb || 0, qa: o.qa || 0, pt: Math.min(pb || pa, pa || pb), hoy: o.v > 0 && o.c > 0 ? o.v * o.c / 100 : 0, ad: ad, lv: lv });
