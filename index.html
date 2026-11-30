@@ -5730,16 +5730,23 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
 
   function stacked(list, M) {
     if (CHS) { CHS.destroy(); CHS = null; }
-    var span = Math.min(n, M.w === 1 ? 5 : M.w), a0 = n - span, bs = Math.max(1, Math.ceil(span / 90)), labels = [], sets = {}, i, b, f;
+    var pw = ST.w > 1 && M.w <= 60 && ST.fc !== -1 ? Math.max(0, Math.min(ST.fc > 0 ? ST.fc : M.w, n - M.w)) : 0; // el período anterior con el que se compara, más tenue a la izquierda
+    var span = Math.min(n, M.w === 1 ? 5 : M.w + pw), a0 = n - span, bs = Math.max(1, Math.ceil(span / 90)), labels = [], sets = {}, PRV = [], i, b, f;
     FORD.forEach(function (ff) { sets[ff] = []; });
     for (b = a0 + ((span % bs) ? (span % bs) - bs : 0); b < n; b += bs) { // bloques contados desde la última rueda, y cada barra es el promedio por rueda: así la escala es la misma que con barras diarias
       var b0 = Math.max(a0, b), e1 = Math.min(n, b + bs); var dd = DATES[e1 - 1].split('-'); labels.push(span > 250 ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][+dd[1] - 1] + ' ' + dd[0].slice(2) : dd[2] + '/' + dd[1]); // más de un año: mes y año
-      FORD.forEach(function (ff) { sets[ff].push(0); });
+      FORD.forEach(function (ff) { sets[ff].push(0); }); PRV.push(pw > 0 && e1 - 1 < n - M.w);
       list.forEach(function (e) { var s = 0; for (i = b0; i < e1; i++) s += e.MF && e.MF[i] != null ? e.MF[i] : e.M[i]; sets[e.fam][sets[e.fam].length - 1] += s / (e1 - b0); });
     }
     var tx = css('--tx'), bd = css('--bd'), div = ST.met === 'v' ? 1e6 : 1e6;
-    document.getElementById('vlT1').textContent = 'Dónde estuvo el volumen · ' + (bs > 1 ? 'promedio por rueda, en bloques de ' + bs + ' ruedas' : 'por rueda');
-    CHS = new Chart(document.getElementById('vlCh1').getContext('2d'), { type: 'bar', data: { labels: labels, datasets: FORD.filter(function (ff) { return sets[ff].some(function (v) { return v > 0; }); }).map(function (ff) { return { label: FAMS[ff][0], data: sets[ff], backgroundColor: M.w === 1 ? labels.map(function (l, k) { return FAMS[ff][1] + (k === labels.length - 1 ? '' : '55'); }) : FAMS[ff][1], stack: 's', borderWidth: 0 }; }) },
+    document.getElementById('vlT1').textContent = 'Dónde estuvo el volumen · ' + (bs > 1 ? 'promedio por rueda, en bloques de ' + bs + ' ruedas' : 'por rueda') + (pw ? ' · últimas ' + M.w + ' contra las ' + pw + ' anteriores' : '');
+    var AVG = { id: 'vlAvg', afterDatasetsDraw: function (ch) { if (!pw) return; var c = ch.ctx, A = ch.chartArea, xs = ch.scales.x, ys = ch.scales.y, K = labels.length, tot = labels.map(function (l, k) { return FORD.reduce(function (a, ff) { return a + (sets[ff][k] || 0); }, 0); }), k1 = PRV.indexOf(false); if (k1 <= 0) return;
+      var hw = K > 1 ? (xs.getPixelForValue(1) - xs.getPixelForValue(0)) / 2 : 20, xm = xs.getPixelForValue(k1) - hw; c.save(); c.strokeStyle = css('--mu') || '#888'; c.setLineDash([4, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(xm, A.top); c.lineTo(xm, A.bottom); c.stroke();
+      [[0, k1, 'Anteriores'], [k1, K, 'Período']].forEach(function (g, q) { var v = tot.slice(g[0], g[1]), av = v.reduce(function (a, x) { return a + x; }, 0) / Math.max(1, v.length), y = ys.getPixelForValue(av), x0 = xs.getPixelForValue(g[0]) - hw + 4, x1 = xs.getPixelForValue(g[1] - 1) + hw - 4;
+        c.strokeStyle = q ? tx : (css('--mu') || '#888'); c.lineWidth = 1.5; c.setLineDash([6, 4]); c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]);
+        var t = g[2] + ': prom. ' + mon(av) + (q && tot.slice(0, k1).length ? ' (' + sg((av / (tot.slice(0, k1).reduce(function (a, x) { return a + x; }, 0) / k1) - 1) * 100, 0) + '%)' : ''); c.font = '600 12px sans-serif'; var tw = c.measureText(t).width; c.globalAlpha = 0.88; c.fillStyle = css('--card') || '#fff'; c.fillRect(x0, y - 18, tw + 8, 15); c.globalAlpha = 1; c.fillStyle = q ? tx : (css('--mu') || '#888'); c.textAlign = 'left'; c.fillText(t, x0 + 4, y - 6); });
+      c.restore(); } };
+    CHS = new Chart(document.getElementById('vlCh1').getContext('2d'), { type: 'bar', data: { labels: labels, datasets: FORD.filter(function (ff) { return sets[ff].some(function (v) { return v > 0; }); }).map(function (ff) { return { label: FAMS[ff][0], data: sets[ff], backgroundColor: M.w === 1 ? labels.map(function (l, k) { return FAMS[ff][1] + (k === labels.length - 1 ? '' : '55'); }) : pw ? labels.map(function (l, k) { return FAMS[ff][1] + (PRV[k] ? '55' : ''); }) : FAMS[ff][1], stack: 's', borderWidth: 0 }; }) }, plugins: [AVG],
       options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { labels: { color: tx, boxWidth: 12, generateLabels: function (ch) { var L = Chart.defaults.plugins.legend.labels.generateLabels(ch); L.forEach(function (l) { FORD.forEach(function (f) { if (FAMS[f][0] === l.text) { l.fillStyle = FAMS[f][1]; l.strokeStyle = FAMS[f][1]; } }); }); return L; } } }, tooltip: { mode: 'index', callbacks: { label: function (c) { return c.dataset.label + ': ' + mon(c.parsed.y); } } } },
         scales: { x: { stacked: true, ticks: { color: tx, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }, grid: { display: false } }, y: { stacked: true, title: { display: true, text: 'Millones de ' + (unit() === 'VN' ? 'VN' : unit()) + (bs > 1 ? ' por rueda' : ''), color: tx }, ticks: { color: tx, callback: function (v) { return nf(v / div, 0); } }, grid: { color: bd } } } } });
   }
