@@ -434,7 +434,7 @@ export default {
       return new Response(JSON.stringify(d, null, 1), { headers: h });
     }
     const P = await esPro(u.pathname === '/cim' && !u.searchParams.has('s') ? null : u.searchParams.get('t')); // en /cim las especies van en ?s= (antes iban en ?t= y pisaban el token) // quien no es PRO: precios de hace 20 minutos (ver arriba)
-    if (!P && (u.pathname.startsWith('/book/') || u.pathname.startsWith('/merv') || u.pathname === '/cim' || u.pathname === '/ticks')) return new Response('{"error":"pro"}', { status: 403, headers: Object.assign({}, h, { 'Cache-Control': 'no-store' }) });
+    if (!P && (u.pathname.startsWith('/book/') || u.pathname.startsWith('/merv') || u.pathname === '/cim' || u.pathname === '/ticks' || u.pathname === '/fut')) return new Response('{"error":"pro"}', { status: 403, headers: Object.assign({}, h, { 'Cache-Control': 'no-store' }) });
     if (u.pathname === '/ticks' && env.FEED) { // tick a tick de una rueda, grabado por el Feed (se guarda 10 segundos)
       const hb = Object.assign({}, h, { 'Cache-Control': 'no-store' }), d = u.searchParams.get('d') || '', S = [...new Set((u.searchParams.get('s') || '').toUpperCase().split(','))].filter((x) => /^([A-Z0-9]{2,10}|DLR\/[A-Z]{3}\d{2})$/.test(x)).slice(0, 40).sort(), k = '/ticks?' + d + '|' + S.join(','), m = MEM[k];
       if (m && Date.now() - m.t < (d < diaBA(Date.now()) ? 3600e3 : 10000)) return new Response(m.b, { headers: hb });
@@ -451,6 +451,16 @@ export default {
         T.forEach((t) => { const f = (z) => { const q = md[t.includes('/') ? t : sy(t, z)]; return q ? [p1(q.BI), p1(q.OF), q.LA && q.LA.price > 0 ? q.LA.price : null] : null; }, c = t.includes('/') ? null : f(' - CI'), d = f(' - 24hs'); if (c || d) o[t] = { ci: c, h: d }; });
         const body = JSON.stringify({ t: Date.now(), d: o }); MEM[k] = { t: Date.now(), b: body }; return new Response(body, { headers: hb });
       } catch (e) { return new Response(JSON.stringify({ error: String(e.message || e) }), { status: 502, headers: hb }); }
+    }
+    if (u.pathname === '/fut') { // futuros de dólar y de caución de A3 por el websocket (la foto del Action es cada 10 minutos): { t, fut: [[símbolo, compra, venta, último, fecha del último, ajuste, interés abierto]], cfut, spot }; se guarda 5 segundos
+      const m = MEM['/fut'], hb = Object.assign({}, h, { 'Cache-Control': 'no-store' });
+      if (m && Date.now() - m.t < 5000) return new Response(m.b, { headers: hb });
+      try {
+        const S = (await instruments(env)).map((i) => (i.instrumentId || {}).symbol).filter((x) => /^(DLR|CAUC)\/([A-Z]{3}\d{2}|SPOT)$/.test(x || '')), md = await wsmd(env, S, [], 2500);
+        const p = (o) => { o = Array.isArray(o) ? o[0] : o; return o && o.price > 0 ? o.price : null; }, row = (x) => { const q = md[x] || {}; return [x, p(q.BI), p(q.OF), p(q.LA), q.LA && q.LA.date || null, p(q.SE) || p(q.CL), q.OI && (q.OI.size || q.OI.price) || null]; };
+        const o = { t: Date.now(), fut: S.filter((x) => /^DLR\/[A-Z]{3}\d{2}$/.test(x)).map(row), cfut: S.filter((x) => /^CAUC\//.test(x)).map(row), spot: S.indexOf('DLR/SPOT') >= 0 ? row('DLR/SPOT') : null }, body = JSON.stringify(o);
+        MEM['/fut'] = { t: Date.now(), b: body }; return new Response(body, { headers: hb });
+      } catch (e) { LASTERR = String(e.message || e); return new Response(JSON.stringify({ error: LASTERR }), { status: 502, headers: hb }); }
     }
     const bk = /^\/book\/((?:DLR|CAUC)(?:\/|%2F)[A-Z]{3}\d{2}|CAU-(?:ARS|USD|EXT)(?:-\d+)?|[A-Z0-9]{2,10})$/i.exec(u.pathname); // también la caución: CAU-<moneda>[-<días>] // un bono o acción (MERV - XMEV - <t> - 24hs) o un futuro de A3 (DLR/NOV26)
     if (bk) bk[1] = decodeURIComponent(bk[1]).toUpperCase();

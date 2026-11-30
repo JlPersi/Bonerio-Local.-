@@ -7218,8 +7218,18 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     if (!fresh && (TJ || err)) { cb(); return; } WAIT.push(cb); if (loading) return; loading = true;
     var j = function (u) { return fetch(u + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(u + ' (' + r.status + ')'); return r.json(); }); };
     var done = function () { loading = false; WAIT.splice(0).forEach(function (f) { f(); }); };
-    Promise.all([j('data/tasas.json'), j('data/indices.json').catch(function () { return {}; }), j('data/dolar.json').catch(function () { return {}; }), j('data/intra.json').catch(function () { return {}; })]).then(function (r) { TJ = r[0]; IX = r[1] || {}; IX.A3500 = (r[2] || {}).A3500 || {}; DJ = r[2] || {}; INT = r[3] || {}; SS = null; err = null; done(); },
+    Promise.all([j('data/tasas.json'), j('data/indices.json').catch(function () { return {}; }), j('data/dolar.json').catch(function () { return {}; }), j('data/intra.json').catch(function () { return {}; })]).then(function (r) { TJ = r[0]; apF(); IX = r[1] || {}; IX.A3500 = (r[2] || {}).A3500 || {}; DJ = r[2] || {}; INT = r[3] || {}; SS = null; err = null; done(); },
       function (e) { if (!TJ) err = e.message; done(); }); // si falla una relectura, queda lo que había
+  }
+  var LF = null; // futuros de A3 en vivo por el Worker (websocket de Primary): pisan las puntas, el último y el interés abierto de la foto de 10 minutos del Action
+  function apF() {
+    if (!LF || !TJ) return false; var td = todayBA(), dBA = function (x) { if (x == null) return null; var t = new Date(/^\d+$/.test(String(x)) ? +x : x); return isNaN(t) ? null : t.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); };
+    var V = TJ.vivo = TJ.vivo || {}, fresh = (V.ts || '').slice(0, 10) === td, hoy = function (x) { return x[3] > 0 && dBA(x[4]) === td; };
+    if (!fresh && !(LF.fut || []).concat(LF.cfut || []).some(hoy)) return false; // antes de la primera operación del día no hay rueda de hoy
+    [['fut', LF.fut], ['cfut', LF.cfut]].forEach(function (z) { var R = V[z[0]] = V[z[0]] || [], ix = {}; R.forEach(function (r) { ix[r[0]] = r; });
+      (z[1] || []).forEach(function (x) { var r = ix[x[0]]; if (!r) return; if (!fresh) { r[4] = null; r[7] = r[8] = r[9] = r[10] = null; if (x[5] > 0) r[5] = x[5]; } r[2] = x[1]; r[3] = x[2]; if (hoy(x)) r[4] = x[3]; if (x[6] != null) r[6] = x[6]; }); });
+    if (LF.spot && hoy(LF.spot)) { V.spot = LF.spot[3]; V.spotF = 'A3'; }
+    var n = new Date(LF.t || Date.now()), hm = n.toLocaleTimeString('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false }); V.ts = td + 'T' + hm; SS = null; return true;
   }
   function reload(cb) { load(cb, true); } // relee en segundo plano: lo que está en pantalla queda hasta que llegan los datos nuevos (sin parpadeo)
   function todayBA() { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
@@ -7582,7 +7592,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var root = document.getElementById(id); if (!root) return null;
     var isAct = function () { return root.classList.contains('active'); };
     var _sw = window.switchTab;
-    window.switchTab = function (t) { _sw(t); var gc = document.getElementById('globalControls'); if (t === id) { if (gc) gc.style.display = 'none'; setTimeout(render, 0); setTimeout(cauV, 0); } };
+    window.switchTab = function (t) { _sw(t); var gc = document.getElementById('globalControls'); if (t === id) { if (gc) gc.style.display = 'none'; setTimeout(render, 0); setTimeout(cauV, 0); setTimeout(futL, 0); } };
     var _tt = window.toggleTheme; window.toggleTheme = function () { _tt(); if (isAct()) setTimeout(render, 0); };
     setInterval(function () { if (isAct()) reload(render); }, 5 * 60000); // el Action la actualiza cada 10 minutos en la rueda
     var cauV = function () { // con el Worker, la caución de BYMA cada 30 s (pisa la foto de 10 minutos del Action)
@@ -7597,6 +7607,8 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
         }).catch(function () {});
       }); };
     cauV.$slow = 1; setInterval(cauV, 30000);
+    var futL = function () { if (!window.BL_LIVE || !isAct() || !TJ || (typeof mktOpen === 'function' && !mktOpen())) return; fetch(window.BL_LIVE.replace(/\/+$/, '') + '/fut', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (o) { if (!o || !o.fut) return; LF = o; if (apF()) render(); }).catch(function () {}); };
+    setInterval(futL, 20000); // los futuros en vivo cada 20 s (la foto del Action es cada 10 minutos y a veces llega tarde)
     root.addEventListener('click', function (e) { var c = e.target.closest('[data-qv]'); if (c && window.QV && window.QV.show) window.QV.show(c.getAttribute('data-qv')); });
     return { root: root, isAct: isAct };
   }
