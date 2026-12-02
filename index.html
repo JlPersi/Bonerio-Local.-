@@ -10136,13 +10136,13 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var fval = function (k, n, t, j, isLive, tag) { var b = vcpAt(k, t, S); if (!isLive && (!b || b.pr < 2 || b.d < bxDayStr(t - 6)) && FCM[bxDayStr(t).slice(0, 7)] === null) adVcp(kn(k), t); (FV[k] = FV[k] || {})[tag] = { b: b, d: bxDayStr(t), n: n }; if (!n) return 0; if (!b) { miss[k] = 1; return 0; } return n * b.v * (usdK[k] ? ufJ(j, isLive, t) : 1) * fx(j, isLive); };
     var mt = function (o) { var q = +o.vn || 0, px = +o.px || 0, um = o.cur === 'USD' ? ufJ(idx(bxDayNum(o.d)), false, bxDayNum(o.d)) : 1; if (+o.m > 0) return +o.m * um; if (isF(o.k)) { if (!(px > 0)) { var vb = vcpAt(o.k, bxDayNum(o.d), S); px = vb ? vb.v : 0; } return q * px * um; } if (!(px > 0) && q) { var Cc = closesARS(o.k), jj = idx(bxDayNum(o.d)); if (Cc) for (var i = jj; i >= 0 && i > jj - 6; i--) if (Cc[i] > 0) { px = Cc[i]; var pe = pendAt(o.k, bxDayNum(o.d), T[i]); if (pe) px += pe.a; break; } } return q * px / uq(o.k); }; // sin precio: el cierre de ese día
     var dsS = bxDayStr(t0), dsE = bxDayStr(t1);
-    S.forEach(function (o) { if (o.d > dsE) return; var k = o.k, inM = o.d >= dsS, t = bxDayNum(o.d), f = fx(idx(t), false), q = +o.vn || 0, com = +o.com || 0;
+    S.forEach(function (o) { if (o.d > dsE) return; if (o.tr && opt.ac == null) return; /* transferencia entre plataformas: en el total no es compra ni venta (sale de una y entra en otra con su costo) */ var k = o.k, inM = o.d >= dsS, t = bxDayNum(o.d), f = fx(idx(t), false), q = +o.vn || 0, com = +o.com || 0;
       if (inM) K[k] = 1;
-      if (o.t === 'c' || o.t === 'i') { var cst = (mt(o) + com) * f; (lots[k] = lots[k] || []).push({ n: q, c: q > 0 ? cst / q : 0 }); pos[k] = (pos[k] || 0) + q; if (inM) { row(k).c += cst; CF.push([t, cst, k]); } }
+      if (o.t === 'c' || o.t === 'i') { var cst = (mt(o) + com) * f; (lots[k] = lots[k] || []).push({ n: q, c: q > 0 ? cst / q : 0 }); pos[k] = (pos[k] || 0) + q; if (inM) { row(k).c += cst; if (o.tr) row(k).trc = (row(k).trc || 0) + cst; CF.push([t, cst, k]); } }
       else if (o.t === 'v') { var net = (mt(o) - com) * f, L = lots[k] || [], need = Math.min(q, pos[k] || 0), cs = 0;
         if (meth === 'ppp') { var tn = 0, tc = 0; L.forEach(function (l) { tn += l.n; tc += l.n * l.c; }); var avg = tn > 0 ? tc / tn : 0; cs = need * avg; var left = tn - need; lots[k] = left > 0 ? [{ n: left, c: avg }] : []; }
         else { var rem = need; while (rem > 1e-9 && L.length) { var l = L[0], u = Math.min(rem, l.n); cs += u * l.c; l.n -= u; rem -= u; if (l.n <= 1e-9) L.shift(); } }
-        pos[k] = (pos[k] || 0) - q; if (inM) { row(k).v += net; row(k).real += net - cs; CF.push([t, -net, k]); } }
+        pos[k] = (pos[k] || 0) - q; if (inM) { row(k).v += net; if (o.tr) row(k).trv = (row(k).trv || 0) + net; else row(k).real += net - cs; CF.push([t, -net, k]); } }
       else if (inM && hasPay[k]) { var a = mt(o) * f; row(k).cob += a; CF.push([t, -a, k]); }
     });
     // posiciones al cierre del mes anterior y cobros automáticos (según los flujos de cada bono) de los que no tienen rentas cargadas
@@ -10163,10 +10163,10 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   function ledCalcX(ops, mk, meth, med) { // si alguna plataforma valúa a técnico, el total es la suma de cada plataforma con su valuación
     var L = ledOf(), V = L.acv || {}, A = {}; ops.forEach(function (o) { A[o.ac || ''] = 1; }); var ks = Object.keys(A);
     if (!ops.some(function (o) { return ledVt(o.k, o.ac); })) return ledCalc(ops, mk, meth, med);
-    var P = ks.map(function (a) { return ledCalc(ops.filter(function (o) { return (o.ac || '') === a; }), mk, meth, med, { ac: a, vt: ledVtF(a) }); }), c0 = P[0], R = {}, F = ['vi', 'c', 'v', 'cob', 'vf', 'real', 'res', 'ten', 'w', 'n0', 'n1'], FV = {}, CF = [], miss = {}, neg = {};
+    var P = ks.map(function (a) { return ledCalc(ops.filter(function (o) { return (o.ac || '') === a; }), mk, meth, med, { ac: a, vt: ledVtF(a) }); }), c0 = P[0], R = {}, F = ['vi', 'c', 'v', 'cob', 'vf', 'real', 'res', 'ten', 'w', 'n0', 'n1', 'trc', 'trv'], FV = {}, CF = [], miss = {}, neg = {};
     P.forEach(function (c) { c.rows.forEach(function (r) { var z = R[r.k]; if (!z) { z = R[r.k] = { k: r.k, f: r.f, pq: 0 }; F.forEach(function (f) { z[f] = 0; }); } F.forEach(function (f) { z[f] += r[f] || 0; }); if (r.ppp) z.pq += r.ppp * (r.n1 || 0); });
       Object.keys(c.FV).forEach(function (k) { if (!FV[k] || !ledVt(k, c.ac0)) FV[k] = c.FV[k]; }); CF = CF.concat(c.CF); c.miss.forEach(function (k) { miss[k] = 1; }); c.neg.forEach(function (k) { neg[k] = 1; }); });
-    var rows = Object.keys(R).map(function (k) { var z = R[k]; if (z.f && z.n1 > 0 && z.pq) z.ppp = z.pq / z.n1; return z; }).sort(function (a, b) { return a.res - b.res; });
+    var rows = Object.keys(R).map(function (k) { var z = R[k]; if (z.f && z.n1 > 0 && z.pq) z.ppp = z.pq / z.n1; z.c -= z.trc || 0; z.v -= z.trv || 0; /* las transferencias entre plataformas no son compras ni ventas del total */ return z; }).sort(function (a, b) { return a.res - b.res; });
     var s = function (f) { return rows.reduce(function (a, r) { return a + r[f]; }, 0); }, tot = { vi: s('vi'), c: s('c'), v: s('v'), cob: s('cob'), vf: s('vf'), real: s('real'), res: s('res'), ten: s('ten') }, Lg = c0.t1 - (c0.t0 - 1);
     var cfS = CF.reduce(function (a, x) { return a + x[1]; }, 0), wS = CF.reduce(function (a, x) { return a + x[1] * (c0.t1 - x[0]) / Lg; }, 0), den = tot.vi + wS;
     return { mk: mk, t0: c0.t0, t1: c0.t1, live: c0.live, rows: rows, tot: tot, twr: den > 0 ? (tot.vf - tot.vi - cfS) / den : null, CF: CF, miss: Object.keys(miss), neg: Object.keys(neg), FV: FV, unk: P.some(function (c) { return c.unk; }), h: P.map(function (c) { return c.h; }).join('.'), meth: meth, med: med };
