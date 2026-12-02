@@ -1150,6 +1150,7 @@ window.curveFitUSD = function (pts, model, minN) {
       <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('scr')">Screener</button>
       <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('cim')">CI vs 24 hs</button>
       <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('dsim')">Duales</button>
+      <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('gfx')">Graficador</button>
       <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('fav')">Favoritos</button>
       <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('cal')">Calendario de cobros</button>
       <button class="tab-btn" onclick="if(window.switchTab) window.switchTab('alert')">Alertas</button>
@@ -1367,6 +1368,7 @@ window.curveFitUSD = function (pts, model, minN) {
 <div id="scr" class="tab-content"></div>
 <div id="cim" class="tab-content"></div>
 <div id="dsim" class="tab-content"></div>
+<div id="gfx" class="tab-content"></div>
 <div id="cal" class="tab-content"></div>
 <div id="alert" class="tab-content"></div>
 <div id="news" class="tab-content"></div>
@@ -11721,10 +11723,12 @@ window.USTX = (function () {
     pvs: P('<path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3zM9 3v15M15 6v15"/>'), // un mapa plegado: deuda de las provincias
     pvsf: P('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
     lic: P('<path d="M14 3 21 10M11 6l7 7M4 21l7-7M8 10l6 6M12.5 4.5l7 7-3 3-7-7z"/>'),
+    gfx: P('<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/><path d="m7 19 4-2 3 1 6-4"/>'), // dos líneas sobre los ejes: el Graficador
     menu: P('<path d="M4 6h16M4 12h16M4 18h16"/>'),
     col: P('<path d="m15 18-6-6 6-6"/>')
   };
   var DESC = {
+    gfx: 'Cualquier serie contra cualquier otra: bonos, acciones, dólar, tasas y riesgo país, con doble eje, ratios y spreads.',
     tabla: 'Cuánto rinde cada bono hasta tu fecha de corte según la TIR a la que lo vendas.',
     desglose: 'Renta y amortización de cada bono, en dólares o en pesos, y cuánto cobrás al corte.',
     curva: 'La curva hard dollar por TIR y duración, ley NY contra ley local, y el riesgo país.',
@@ -11771,7 +11775,7 @@ window.USTX = (function () {
     { g: 'pvs', t: 'Bonos provinciales', ic: 'pvs', it: [['pvs', 'Curva y tabla'], ['pvs', 'Por calificación', 'pvsRt'], ['pvsf', 'Flujos y total return']] },
     { h: 'Acciones' }, ['acc', 'Acciones'], { h: 'Dólar y tasas' }, ['dol', 'Dólar'], ['brc', 'Brecha y canje'], ['tcor', 'Mercado de dinero'], ['tfut', 'Futuros'], ['sint', 'Sintéticos'], ['carry', 'Carry trade'],
     { h: 'Mercado' }, ['macro', 'Calendario macro'], { g: 'exp', t: 'Expectativas', ic: 'exp', it: [['expi', 'Inflación implícita'], ['expd', 'Devaluación implícita'], ['expf', 'Forwards'], ['expp', 'Probabilidad de default']] },
-    { g: 'his', t: 'Historia y señales', ic: 'thist', it: [['thist', 'Tasas por bono', 'thY'], ['thist', 'Precio relativo', 'thRC']] }, { h: 'Herramientas' }, ['scr', 'Screener'], ['cim', 'CI vs 24 hs'], ['dsim', 'Duales'], { a: '/inside.html', t: 'Bonerío Inside', d: 'Bonerío adentro de Matriz: la extensión de Chrome' }, { h: 'Más' }, ['news', 'Newsletter'], ['alert', 'Alertas'], ['cons', 'Consultame'], ['planes', 'Planes']];
+    { g: 'his', t: 'Historia y señales', ic: 'thist', it: [['thist', 'Tasas por bono', 'thY'], ['thist', 'Precio relativo', 'thRC']] }, { h: 'Herramientas' }, ['scr', 'Screener'], ['gfx', 'Graficador'], ['cim', 'CI vs 24 hs'], ['dsim', 'Duales'], { a: '/inside.html', t: 'Bonerío Inside', d: 'Bonerío adentro de Matriz: la extensión de Chrome' }, { h: 'Más' }, ['news', 'Newsletter'], ['alert', 'Alertas'], ['cons', 'Consultame'], ['planes', 'Planes']];
   var item = function (t, sub) { return has(t[0]) ? '<button class="sn-it" data-t="' + t[0] + '"' + (t[2] ? ' data-sec="' + t[2] + '"' : '') + ' title="' + t[1] + '">' + (sub ? '' : (IC[t[3] || t[0]] || IC.tabla)) + '<span>' + t[1] + '</span></button>' : ''; };
   sn.innerHTML = '<div class="sn-h"><img src="/favicon.svg?v=2" alt=""><b>BONERÍO LOCAL</b></div><nav>' +
     GR.map(function (g, i) { return g.h ? '<div class="sn-hd">' + g.h + '</div>' : g.a ? '<a class="sn-it" href="' + g.a + '" target="_blank" rel="noopener" title="' + g.d + '">' + P('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M17 9h1M17 12h1"/>') + '<span>' + g.t + '</span></a>' : g.sep ? '<div class="sn-sep"></div>' : (Array.isArray(g) ? item(g) : '<div class="sn-g" data-gr="' + g.g + '"><button class="sn-it" data-g="' + g.g + '" title="' + g.t + '">' + IC[g.ic] + '<span>' + g.t + '</span>' + CAR + '</button><div class="sn-sub">' + g.it.map(function (t) { return item(t, 1); }).join('') + '</div></div>'); }).join('') +
@@ -17960,7 +17964,7 @@ function SCR(root, P, EMF, TAB) { // el screener; también va abajo de ONs y de 
   st.textContent = '#blCmd{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}#blCmd .bx{width:100%;max-width:620px;background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}' +
     '#blCmd input{width:100%;box-sizing:border-box;background:none;border:0;border-bottom:1px solid var(--bd);color:var(--tx);font:500 18px Inter,system-ui,sans-serif;padding:16px 18px;outline:none}#blCmd ul{list-style:none;margin:0;padding:6px;max-height:52vh;overflow:auto}#blCmd li{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--tx);font-size:14.5px}#blCmd li small{color:var(--mu);font-size:12.5px}#blCmd li.on{background:rgba(255,197,66,.12)}#blCmd .ft{padding:8px 14px;border-top:1px solid var(--bd);color:var(--mu);font-size:12px}#blCmd kbd{font:600 11px ui-monospace,monospace;border:1px solid var(--bd);border-radius:5px;padding:1px 5px}';
   document.head.appendChild(st);
-  var KW = { tcor: 'caucion cauciones lecaps boncaps tasas cortas pase', tfut: 'dolar futuro rofex a3 dlr', dol: 'mep ccl cable blue oficial', brc: 'brecha canje', sint: 'sinteticos', carry: 'carry trade bandas', port: 'cartera', trd: 'trades', scr: 'screener filtros buscador', vard: 'ganadores perdedores', expp: 'riesgo default cds', expi: 'inflacion breakeven', expd: 'devaluacion', thist: 'historico', deuda: 'outstanding circulacion', lic: 'licitacion tesoro', macro: 'calendario indec', acc: 'merval acciones etf', ons: 'obligaciones negociables corporativos', pvs: 'provincias', cal: 'cobros cupones pagos', alert: 'alertas avisos' };
+  var KW = { tcor: 'caucion cauciones lecaps boncaps tasas cortas pase', tfut: 'dolar futuro rofex a3 dlr', dol: 'mep ccl cable blue oficial', brc: 'brecha canje', sint: 'sinteticos', carry: 'carry trade bandas', port: 'cartera', trd: 'trades', scr: 'screener filtros buscador', gfx: 'graficador grafico comparar series ratio spread chart', vard: 'ganadores perdedores', expp: 'riesgo default cds', expi: 'inflacion breakeven', expd: 'devaluacion', thist: 'historico', deuda: 'outstanding circulacion', lic: 'licitacion tesoro', macro: 'calendario indec', acc: 'merval acciones etf', ons: 'obligaciones negociables corporativos', pvs: 'provincias', cal: 'cobros cupones pagos', alert: 'alertas avisos' };
   var items = function () {
     var out = [], seen = {};
     [].forEach.call(document.querySelectorAll('#sideNav .sn-it[data-t]'), function (b) { var t = b.getAttribute('data-t'), s = b.getAttribute('data-sec') || '', lb = b.getAttribute('title') || b.textContent.trim(), g = b.closest('.sn-g'), gt = g && g.querySelector('[data-g]'); var k = t + '|' + s; if (seen[k]) return; seen[k] = 1; out.push({ l: (gt ? gt.getAttribute('title') + ' · ' : '') + lb, d: 'Sección', kw: KW[t] || '', go: function () { b.click(); } }); });
@@ -18658,6 +18662,208 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   });
   var dim = function (e) { var el = e.target, tc = el && el.closest && el.closest('.tab-content.active'); if (!tc || tc.classList.contains('cg') || tc.classList.contains('cg2')) return; if (e.type === 'change' ? el.tagName !== 'SELECT' : !el.closest('.seg button')) return; bar(1); tc.classList.add('cg2', 'cg3'); listo(Date.now(), 160, function () { tc.classList.remove('cg2'); bar(0); setTimeout(function () { tc.classList.remove('cg3'); }, 200); }); };
   document.addEventListener('change', dim, true); document.addEventListener('click', dim, true);
+})();
+</script>
+<script>
+/* ---------- Graficador: cualquier serie contra cualquier otra (bonos, acciones, dólar, tasas, índices y spreads internacionales)
+   - cada serie puede ser simple o una operación entre dos (A ÷ B, A − B); cada una va en el eje izquierdo o en el derecho
+   - las series se alinean por fecha (días hábiles); si a una le falta un día, se repite el último dato (hasta 7 días)
+   - vista: nivel, base 100 o variación % desde el inicio del rango; el estado se guarda y se comparte con un link (#tab=gfx&g=...) ---------- */
+(function () {
+  var root = document.getElementById('gfx'); if (!root) return; root.classList.add('blx');
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var nf = function (v, d) { return v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  var dec = function (v) { var a = Math.abs(v); return a >= 1000 ? 0 : a >= 100 ? 1 : 2; };
+  var COL = ['#5cc8ff', '#ffc542', '#2fd4a7', '#ff8fb3', '#c9a0ff', '#fb923c', '#b8e986', '#a1a1aa'];
+  var MN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var dlab = function (t, y) { var d = new Date(t * 864e5); return d.getUTCDate() + '-' + MN[d.getUTCMonth()] + (y ? '-' + String(d.getUTCFullYear()).slice(2) : ''); };
+  var dfull = function (t) { return bxDayStr(t).split('-').reverse().join('/'); };
+  var KEY = 'gfxSt1', DEF = { s: [{ a: 'm:rp', ax: 'l' }, { a: 'm:ccl', ax: 'r' }], rg: '1a', d0: '', tr: 'lvl' };
+  var ST = JSON.parse(JSON.stringify(DEF)); try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv && sv.s) ST = sv; } catch (e) {}
+  var save = function () { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} };
+  var CH = null, JS = {}, SER = {}, ROWS = null;
+
+  /* ---------- datos ---------- */
+  var J = function (p) { return JS[p] || (JS[p] = fetch(p + '?v=' + Math.floor(Date.now() / 6e5), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }).catch(function (e) { delete JS[p]; throw e; })); };
+  var fromMap = function (m, f) { return Object.keys(m).sort().map(function (d) { var v = f ? f(m[d]) : m[d]; return [bxDayNum(d), v]; }).filter(function (p) { return p[1] != null && isFinite(p[1]); }); };
+  var fromIdx = function (o, pos) { var a = []; if (!o || !o.v) return a; for (var i = 0; i < o.v.length; i++) { var v = o.v[i]; if (v != null && isFinite(v) && (!pos || v > 0)) a.push([o.s + i, v]); } return a; };
+  var IDX = function () { try { return PSD.IDX; } catch (e) { return {}; } };
+  var vol = function () { return new Promise(function (ok, ko) { if (!window.VOLX || !window.VOLX.raw) return ko(new Error('sin volumen')); window.VOLX.raw(function (d) { if (d) ok(d); else ko(new Error('sin volumen')); }); }); };
+  var volC = function (D, tk) { var o = D.t[tk], out = {}, acc = 0; if (!o) return out; for (var k = 0; k < o.i.length; k++) { acc += o.i[k]; if (o.c[k] > 0) out[D.dates[acc]] = o.c[k]; } return out; };
+  var fxPair = function (sp) { return vol().then(function (D) { var a = volC(D, 'AL30'), b = volC(D, 'AL30' + sp); return Object.keys(b).sort().filter(function (d) { return a[d]; }).map(function (d) { return [bxDayNum(d), a[d] / b[d]]; }); }); };
+  var ths = function () { return new Promise(function (ok) { if (window.THS && window.THS.ready) window.THS.ready(ok); else ok(); }); };
+  var caul = function (rows) { var b = null; (rows || []).forEach(function (r) { if (r[1] > 0 && (!b || r[4] > b[4])) b = r; }); return b ? b[1] : null; }; // la caución más operada del día (la de 1 día)
+  var ust = function (yrs) { return J('data/ust.json').then(function (u) { var i = u.plazos.indexOf(yrs); return fromMap(u.d, function (r) { return r[i]; }); }); };
+  var div = function (a, b, k) { var m = {}; b.forEach(function (p) { m[p[0]] = p[1]; }); var lb = null, j = 0, bs = b.slice().sort(function (x, y) { return x[0] - y[0]; }); return a.map(function (p) { while (j < bs.length && bs[j][0] <= p[0]) { lb = bs[j]; j++; } return lb && p[0] - lb[0] <= 7 ? [p[0], k(p[1], lb[1])] : null; }).filter(Boolean); };
+
+  var CAT = {}, GR = [];
+  function add(g, id, n, u, ld) { CAT[id] = { n: n, u: u, g: g, ld: ld }; var x = GR.filter(function (y) { return y.g === g; })[0]; if (!x) GR.push(x = { g: g, it: [] }); x.it.push(id); }
+  add('Dólar', 'm:mep', 'Dólar MEP (AL30)', '$', function () { return fxPair('D'); });
+  add('Dólar', 'm:ccl', 'Dólar CCL (AL30)', '$', function () { return fxPair('C'); });
+  add('Dólar', 'm:ccla', 'CCL de acciones (desde 2013)', '$', function () { return Promise.all([J('data/acciones/ccl.json'), fxPair('C').catch(function () { return []; })]).then(function (r) { var a = fromMap(r[0].ccl), l = a.length ? a[a.length - 1][0] : -1e9; return a.concat(r[1].filter(function (p) { return p[0] > l; })); }); }); // el archivo de acciones se completa con el CCL del AL30 desde su último día
+  add('Dólar', 'm:a3500', 'Dólar oficial (A3500)', '$', function () { return Promise.all([J('data/dolar.json'), J('data/tasas.json')]).then(function (r) { return fromMap(Object.assign({}, r[0].A3500 || {}, r[1].a3500 || {})); }); }); // la serie larga del BCRA, completada con la diaria de tasas.json
+  add('Dólar', 'm:brecha', 'Brecha CCL contra el oficial', '%', function () { return Promise.all([CAT['m:ccl'].ld(), CAT['m:a3500'].ld()]).then(function (r) { return div(r[0], r[1], function (x, y) { return (x / y - 1) * 100; }); }); });
+  add('Dólar', 'm:canje', 'Canje (CCL contra MEP)', '%', function () { return Promise.all([fxPair('C'), fxPair('D')]).then(function (r) { return div(r[0], r[1], function (x, y) { return (x / y - 1) * 100; }); }); });
+  add('Tasas', 'm:cau', 'Caución a 1 día (TNA)', '%', function () { return J('data/tasas.json').then(function (o) { return fromMap(o.cau, caul); }); });
+  add('Tasas', 'm:pf', 'Plazo fijo 30 días (TNA)', '%', function () { return J('data/tasas.json').then(function (o) { return fromMap(o.pf); }); });
+  add('Tasas', 'm:badlar', 'BADLAR bancos privados (TNA)', '%', function () { return J('data/tasas.json').then(function (o) { return fromMap(o.badlar); }); });
+  add('Tasas', 'm:tamar', 'TAMAR bancos privados (TNA)', '%', function () { return Promise.resolve(fromIdx(IDX().TAMAR, true)); });
+  add('Tasas', 'm:ust2', 'Treasury 2 años', '%', function () { return ust(2); });
+  add('Tasas', 'm:ust10', 'Treasury 10 años', '%', function () { return ust(10); });
+  add('Riesgo y spreads', 'm:rp', 'Riesgo país (EMBI)', 'pb', function () { return J('data/riesgo_pais.json').then(function (o) { return fromMap(o.d); }); });
+  add('Riesgo y spreads', 'f:BAMLEMHBHYCRPIOAS', 'ICE BofA EM High Yield Corporate (OAS)', 'pb', function () { return J('data/fred_spreads.json').then(function (o) { return fromMap(o.s.BAMLEMHBHYCRPIOAS); }); });
+  add('Riesgo y spreads', 'f:BAMLEMRLCRPILAOAS', 'ICE BofA Latam Corporate (OAS)', 'pb', function () { return J('data/fred_spreads.json').then(function (o) { return fromMap(o.s.BAMLEMRLCRPILAOAS); }); });
+  add('Riesgo y spreads', 'f:BAMLH0A2HYB', 'ICE BofA US High Yield B (OAS)', 'pb', function () { return J('data/fred_spreads.json').then(function (o) { return fromMap(o.s.BAMLH0A2HYB); }); });
+  add('Índices y dinero', 'm:cer', 'CER', '', function () { return Promise.resolve(fromIdx(IDX().CER, true)); });
+  add('Índices y dinero', 'm:m2', 'M2 privado (millones de $)', '$ M', function () { return J('data/monetario.json').then(function (o) { return fromMap(o.M2); }); });
+
+  var BONOS = false, ACCS = false;
+  var FAMN = { usd: 'Bonos en dólares', cer: 'Bonos CER', tamar: 'Bonos TAMAR', fija: 'Lecaps y Boncaps', dual: 'Duales', dl: 'Dólar linked' };
+  function addBonos() { // TIR y precio de cada bono, con el mismo motor que Tasas por bono
+    if (BONOS || !window.THS) return; BONOS = true;
+    var G = window.THS.universe(bxDayNum('2023-01-01')), FO = ['usd', 'cer', 'tamar', 'fija', 'dual', 'dl'];
+    FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k, mg = f === 'tamar' || f === 'dual';
+      add('TIR · ' + FAMN[f], 'y:' + k, k + (mg ? ' · margen' : ' · TIR'), mg ? '% s/TAMAR' : f === 'usd' ? '% USD' : f === 'cer' ? '% real' : '%', function () { return ths().then(function () { return window.THS.series(k, 'D', 0).map(function (r) { var v = r.y != null ? r.y : r.m; return [r.t, v * 100]; }); }); });
+    }); });
+    FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k;
+      add('Precio · ' + FAMN[f], 'p:' + k, k + (f === 'usd' ? ' · precio MEP' : ' · precio'), f === 'usd' ? 'US$' : '$', function () { return ths().then(function () { var x = window.THS.px(k); return x && x.p ? x.p.map(function (p) { return [p[0], p[1]]; }) : []; }); });
+    }); });
+  }
+  var SPLP = null;
+  function spl() { // splits: la misma regla que la pestaña Acciones (data/acciones/saltos.json: saltos que son un múltiplo casi exacto; si se revierte al día siguiente, es una rueda mala)
+    return SPLP || (SPLP = J('data/acciones/saltos.json').catch(function () { return []; }).then(function (sl) {
+      var L = {}, SP = {}, BD = {}; (sl || []).forEach(function (s) { if (!(s.c0 > 0 && s.c1 > 0)) return; var q = s.c0 / s.c1, inv = q < 1, z = inv ? 1 / q : q, k = Math.round(z);
+        if (!(k >= 3 && Math.abs(z / k - 1) < 0.05 || k === 2 && Math.abs(z / k - 1) < 0.006)) return; (L[s.t] = L[s.t] || []).push({ de: s.de, a: s.a, f: inv ? 1 / k : k }); });
+      Object.keys(L).forEach(function (t) { var a = L[t]; for (var i = 0; i < a.length; i++) { var n = a[i + 1]; if (n && n.de === a[i].a && Math.abs(Math.log(a[i].f * n.f)) < 0.1) { (BD[t] = BD[t] || {})[a[i].a] = 1; i++; continue; } (SP[t] = SP[t] || []).push([a[i].a, a[i].f]); } });
+      return { spl: SP, bad: BD }; }));
+  }
+  function addAcc() {
+    if (ACCS) return Promise.resolve(); return J('data/acciones/index.json').then(function (L) { if (ACCS) return; ACCS = true;
+      L.forEach(function (o) { var tk = o.t, raw = function () { return Promise.all([J('data/acciones/' + tk + '.json'), spl()]).then(function (z) { var x = z[0], S = z[1], i = x.cols.indexOf('c'), d = x.cols.indexOf('d'), B = S.bad[tk] || {}, F = S.spl[tk] || [];
+          var r = x.r.filter(function (q) { return q[i] > 0 && !B[q[d]]; }).map(function (q) { var f = 1; F.forEach(function (s) { if (q[d] < s[0]) f *= s[1]; }); return [bxDayNum(q[d]), q[i] / f]; });
+          return r.filter(function (p, j) { var a = r[j - 1], c = r[j + 1]; return !(a && c && Math.abs(Math.log(p[1] / a[1])) > 0.3 && Math.abs(Math.log(c[1] / a[1])) < 0.1); }); }); }; // precios ajustados por splits como en Acciones
+        add('Acciones en pesos', 'a:' + tk, tk + ' · pesos', '$', raw);
+        add('Acciones en dólares CCL', 'u:' + tk, tk + ' · US$ CCL', 'US$', function () { return Promise.all([raw(), CAT['m:ccla'].ld()]).then(function (r) { return div(r[0], r[1], function (x, y) { return x / y; }); }); });
+      }); }).catch(function () {});
+  }
+  function load(id) { var c = CAT[id]; if (!c) return Promise.resolve(null); return SER[id] || (SER[id] = c.ld().then(function (a) { return a.sort(function (x, y) { return x[0] - y[0]; }); }).catch(function (e) { console.error('gfx', id, e); delete SER[id]; return null; })); }
+  var OPN = { '/': '÷', '-': '−' };
+  var nameOf = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return s.a; return b ? a.n + ' ' + OPN[s.op] + ' ' + b.n : a.n; };
+  var unitOf = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return ''; if (!b) return a.u; if (s.op === '/') return a.u === b.u ? 'ratio' : (a.u || '') + '/' + (b.u || ''); return a.u === '%' || /^%/.test(a.u) ? 'pp' : a.u; };
+  function serie(s) { // [[t, v]] de una serie del gráfico (simple u operación)
+    if (!s.op || !s.b) return load(s.a);
+    return Promise.all([load(s.a), load(s.b)]).then(function (r) { if (!r[0] || !r[1]) return null; return div(r[0], r[1], s.op === '/' ? function (x, y) { return y ? x / y : null; } : function (x, y) { return x - y; }).filter(function (p) { return p[1] != null && isFinite(p[1]); }); });
+  }
+
+  /* ---------- esqueleto ---------- */
+  var ICD = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+  var ICX = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8l8 8M16 8l-8 8"/></svg>';
+  var ICL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+  var RG = [['1m', '1M'], ['3m', '3M'], ['6m', '6M'], ['ytd', 'Año'], ['1a', '1A'], ['2a', '2A'], ['5a', '5A'], ['max', 'Máx']];
+  var PRE = [
+    ['Riesgo país y CCL', [{ a: 'm:rp', ax: 'l' }, { a: 'm:ccl', ax: 'r' }], '1a'],
+    ['Riesgo país contra EM High Yield', [{ a: 'm:rp', ax: 'l' }, { a: 'f:BAMLEMHBHYCRPIOAS', ax: 'r' }], '2a'],
+    ['GD35 menos el Treasury 10 años', [{ a: 'y:GD35', op: '-', b: 'm:ust10', ax: 'l' }, { a: 'm:rp', ax: 'r' }], '1a'],
+    ['Caución, plazo fijo y TAMAR', [{ a: 'm:cau', ax: 'l' }, { a: 'm:pf', ax: 'l' }, { a: 'm:tamar', ax: 'l' }], '1a'],
+    ['Brecha y canje', [{ a: 'm:brecha', ax: 'l' }, { a: 'm:canje', ax: 'r' }], '2a'],
+    ['GGAL y YPFD en dólares', [{ a: 'u:GGAL', ax: 'l' }, { a: 'u:YPFD', ax: 'l' }], '2a', 'b100'],
+    ['AL30 contra GD30 (precio)', [{ a: 'p:AL30', op: '/', b: 'p:GD30', ax: 'l' }], '1a']
+  ];
+  root.innerHTML = '<div class="card sx" id="gfxC"><div class="sxh" style="flex-wrap:nowrap;align-items:center;margin-bottom:6px"><div style="min-width:0"><p class="qh" style="margin:0">Graficador</p></div><div class="sxb" data-html2canvas-ignore="true">' +
+    '<button class="icon-btn" id="gfxLink" title="Copiar el link de este gráfico">' + ICL + '</button><button class="icon-btn" id="gfxX" title="Bajar los datos del gráfico en Excel">' + ICX + '</button><button class="icon-btn" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'gfxC\', \'Bonerio_Graficador\')" title="Descargar en HD">' + ICD + '</button></div></div>' +
+    '<p class="qs" style="margin:0 0 14px">Cualquier serie contra cualquier otra: TIR y precio de cada bono, acciones en pesos y en dólares, dólar, tasas, riesgo país y spreads internacionales. Cada una va al eje que elijas, y se pueden dividir o restar dos series (ratios y spreads).</p>' +
+    '<div class="chips pr" id="gfxPre" data-html2canvas-ignore="true" style="margin:0 0 12px"><span class="note" style="margin:0 4px 0 0">Para arrancar</span>' + PRE.map(function (p, i) { return '<button type="button" data-pre="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div>' +
+    '<div class="ctl sxc" data-html2canvas-ignore="true" style="margin:0 0 12px"><label>Serie<select id="gfxA" style="min-width:230px"></select></label><label>Operación<select id="gfxOp" style="min-width:120px"><option value="">Ninguna</option><option value="/">÷ dividir por</option><option value="-">− restar</option></select></label><label id="gfxBL" style="display:none">Segunda serie<select id="gfxB" style="min-width:230px"></select></label><label>Eje<select id="gfxAx" style="min-width:110px"><option value="l">Izquierdo</option><option value="r">Derecho</option></select></label><button class="act" id="gfxAdd" type="button">Agregar</button></div>' +
+    '<div id="gfxChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>' +
+    '<div class="ctl sxc" data-html2canvas-ignore="true" style="margin:0 0 12px;align-items:flex-end"><label>Rango<span class="seg" id="gfxRg">' + RG.map(function (r) { return '<button type="button" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</span></label><label>Desde<input type="date" id="gfxD0"></label><label>Ver<span class="seg" id="gfxTr"><button type="button" data-v="lvl">Nivel</button><button type="button" data-v="b100">Base 100</button><button type="button" data-v="pct">Var. %</button></span></label></div>' +
+    '<div class="chart-wrap" id="gfxW" style="position:relative;height:460px"><canvas id="gfxCv"></canvas></div><p class="note" id="gfxN" style="margin-top:10px"></p><div class="kp" id="gfxK"></div></div>';
+  var st = document.createElement('style'); st.textContent = '#gfx .seg{height:38px}#gfx .seg button{padding:0 12px}#gfxChips .gc{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;color:var(--tx);background:var(--bg)}#gfxChips .gc i{width:10px;height:10px;border-radius:50%;flex:none}#gfxChips .gc button{background:none;border:1px solid var(--bd);border-radius:999px;color:var(--mu);font:inherit;font-size:12px;padding:2px 8px;cursor:pointer}#gfxChips .gc button:hover{color:var(--tx);border-color:var(--tx)}#gfxChips .gc small{color:var(--mu)}@media (max-width:700px){#gfxW{height:340px!important}#gfx .seg{flex-wrap:wrap;height:auto}#gfx .seg button{padding:8px 10px}#gfx .ctl select{min-width:0!important;width:100%}}';
+  document.head.appendChild(st);
+
+  function opts() {
+    var h = GR.map(function (g) { return '<optgroup label="' + esc(g.g) + '">' + g.it.map(function (id) { return '<option value="' + esc(id) + '">' + esc(CAT[id].n) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+    ['gfxA', 'gfxB'].forEach(function (i) { var el = $(i), v = el.value; el.innerHTML = h; if (v && CAT[v]) el.value = v; });
+  }
+  function chips() {
+    $('gfxChips').innerHTML = ST.s.length ? ST.s.map(function (s, i) { return '<span class="gc"><i style="background:' + COL[i % COL.length] + '"></i>' + esc(nameOf(s)) + ' <small>' + esc(unitOf(s)) + '</small><button type="button" data-ax="' + i + '" title="Cambiar de eje">' + (s.ax === 'r' ? 'Eje der.' : 'Eje izq.') + '</button><button type="button" data-rm="' + i + '" title="Quitar">×</button></span>'; }).join('') : '<span class="note">Agregá una serie para empezar.</span>';
+    [].forEach.call($('gfxRg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === ST.rg && !ST.d0); });
+    [].forEach.call($('gfxTr').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === ST.tr); });
+    $('gfxD0').value = ST.d0 || '';
+  }
+  function startOf(last) {
+    if (ST.d0) return bxDayNum(ST.d0);
+    var d = new Date(last * 864e5), y = d.getUTCFullYear(), m = d.getUTCMonth(), D = d.getUTCDate(), mk = function (yy, mm) { return Date.UTC(yy, mm, D) / 864e5; };
+    switch (ST.rg) { case '1m': return mk(y, m - 1); case '3m': return mk(y, m - 3); case '6m': return mk(y, m - 6); case 'ytd': return Date.UTC(y, 0, 1) / 864e5; case '1a': return mk(y - 1, m); case '2a': return mk(y - 2, m); case '5a': return mk(y - 5, m); default: return -1e9; }
+  }
+  var TOK = 0;
+  function draw() {
+    if (!root.classList.contains('active') || typeof Chart === 'undefined') return;
+    chips(); save(); var tok = ++TOK;
+    if (!ST.s.length) { if (CH) { CH.destroy(); CH = null; } $('gfxN').textContent = ''; $('gfxK').innerHTML = ''; ROWS = null; return; }
+    $('gfxN').textContent = 'Cargando series…';
+    Promise.all(ST.s.map(serie)).then(function (R) {
+      if (tok !== TOK) return;
+      var last = -1e9; R.forEach(function (a) { if (a && a.length) last = Math.max(last, a[a.length - 1][0]); });
+      var t0 = startOf(last), days = {};
+      R.forEach(function (a) { (a || []).forEach(function (p) { if (p[0] >= t0) days[p[0]] = 1; }); });
+      var X = Object.keys(days).map(Number).filter(function (t) { var w = new Date(t * 864e5).getUTCDay(); return w !== 0 && w !== 6; }).sort(function (a, b) { return a - b; });
+      var al = R.map(function (a) { // alineada con X, repitiendo el último dato hasta 7 días
+        var out = new Array(X.length).fill(null); if (!a || !a.length) return out; var j = 0, lp = null;
+        for (var i = 0; i < X.length; i++) { while (j < a.length && a[j][0] <= X[i]) { lp = a[j]; j++; } if (lp && X[i] - lp[0] <= 7) out[i] = lp[1]; }
+        return out;
+      });
+      var tr = al.map(function (v) { var b = null; for (var i = 0; i < v.length; i++) if (v[i] != null) { b = v[i]; break; } if (ST.tr === 'lvl' || b == null || !b) return v; return v.map(function (x) { return x == null ? null : ST.tr === 'b100' ? x / b * 100 : (x / b - 1) * 100; }); });
+      ROWS = { X: X, al: al, tr: tr };
+      var tx = getComputedStyle(document.body).getPropertyValue('--mu').trim() || '#a1a1aa', bd = getComputedStyle(document.body).getPropertyValue('--bd').trim() || '#27272a';
+      var useR = ST.tr === 'lvl' && ST.s.some(function (s) { return s.ax === 'r'; }), lg = X.length > 400;
+      var ds = ST.s.map(function (s, i) { return { label: nameOf(s), data: tr[i], borderColor: COL[i % COL.length], backgroundColor: COL[i % COL.length], borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, spanGaps: true, yAxisID: useR && s.ax === 'r' ? 'y1' : 'y' }; });
+      var u = function (ax) { if (ST.tr !== 'lvl') return ST.tr === 'b100' ? 'base 100' : 'var. %'; var us = []; ST.s.forEach(function (s) { if ((s.ax === 'r') === (ax === 'r') && us.indexOf(unitOf(s)) < 0) us.push(unitOf(s)); }); return us.filter(Boolean).join(' · '); };
+      var lab = X.map(function (t) { return dlab(t, true); });
+      var cfg = { type: 'line', data: { labels: lab, datasets: ds },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: tx, usePointStyle: true, pointStyle: 'line' } }, decimation: { enabled: lg, algorithm: 'lttb', samples: 600 },
+            tooltip: { callbacks: { title: function (it) { return it.length ? dfull(X[it[0].dataIndex]) : ''; }, label: function (i) { var v = i.raw; return ' ' + i.dataset.label + ': ' + nf(v, dec(v)) + (ST.tr === 'lvl' ? ' ' + unitOf(ST.s[i.datasetIndex]) : ST.tr === 'pct' ? '%' : ''); } } } },
+          scales: { x: { ticks: { color: tx, maxTicksLimit: root.clientWidth < 560 ? 4 : 9, maxRotation: 0, autoSkip: true }, grid: { display: false } },
+            y: { position: 'left', ticks: { color: tx, callback: function (v) { return nf(v, dec(v)); } }, grid: { color: bd }, border: { display: false }, title: { display: !!u('l'), text: u('l'), color: tx } },
+            y1: { display: useR, position: 'right', ticks: { color: tx, callback: function (v) { return nf(v, dec(v)); } }, grid: { display: false }, border: { display: false }, title: { display: useR && !!u('r'), text: u('r'), color: tx } } } } };
+      if (CH) CH.destroy(); CH = new Chart($('gfxCv').getContext('2d'), cfg);
+      var miss = ST.s.filter(function (s, i) { return !R[i] || !R[i].length; }).map(nameOf);
+      $('gfxN').innerHTML = (X.length ? 'Del ' + dfull(X[0]) + ' al ' + dfull(X[X.length - 1]) + ', ' + nf(X.length, 0) + ' ruedas. ' : 'No hay datos en el rango elegido. ') + (miss.length ? '<b>Sin datos:</b> ' + esc(miss.join(', ')) + '. ' : '') + 'Fuentes: data912, BYMA, BCRA, Tesoro de EE.UU., FRED y la historia de Bonerío. Las TIR salen de los precios de cierre con el mismo cálculo que Tasas por bono (los bonos en dólares, con la especie MEP).';
+      // tarjetas: último, variación en el rango, mínimo y máximo; y la correlación de las variaciones diarias entre las dos primeras
+      var k = ST.s.map(function (s, i) { var v = al[i].filter(function (x) { return x != null; }); if (!v.length) return ''; var a = v[0], b = v[v.length - 1], mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), ch = /%|pb|pp/.test(unitOf(s)) ? nf(b - a, dec(b - a)) + ' ' + (unitOf(s) === 'pb' ? 'pb' : 'pp') : (a ? nf((b / a - 1) * 100, 1) + '%' : '—');
+        return '<div><span style="color:' + COL[i % COL.length] + '">' + esc(nameOf(s)) + '</span><b>' + nf(b, dec(b)) + ' <small style="font-size:13px;color:var(--mu)">' + esc(unitOf(s)) + '</small></b><span>En el rango: ' + ch + '<br>Mín ' + nf(mn, dec(mn)) + ' · Máx ' + nf(mx, dec(mx)) + '</span></div>'; }).join('');
+      if (ST.s.length >= 2) { var a1 = al[0], a2 = al[1], d1 = [], d2 = [], lg1 = /%|pb|pp/.test(unitOf(ST.s[0])), lg2 = /%|pb|pp/.test(unitOf(ST.s[1]));
+        for (var i = 1; i < X.length; i++) if (a1[i] != null && a1[i - 1] != null && a2[i] != null && a2[i - 1] != null && a1[i] !== a1[i - 1] || false) { var x1 = lg1 ? a1[i] - a1[i - 1] : Math.log(a1[i] / a1[i - 1]), x2 = lg2 ? a2[i] - a2[i - 1] : Math.log(a2[i] / a2[i - 1]); if (isFinite(x1) && isFinite(x2)) { d1.push(x1); d2.push(x2); } }
+        var n = d1.length, m1 = 0, m2 = 0; d1.forEach(function (x, j) { m1 += x; m2 += d2[j]; }); m1 /= n || 1; m2 /= n || 1; var c = 0, v1 = 0, v2 = 0; d1.forEach(function (x, j) { c += (x - m1) * (d2[j] - m2); v1 += (x - m1) * (x - m1); v2 += (d2[j] - m2) * (d2[j] - m2); });
+        var rho = n > 10 && v1 && v2 ? c / Math.sqrt(v1 * v2) : null;
+        k += '<div><span>Correlación diaria</span><b>' + (rho == null ? '—' : nf(rho, 2)) + '</b><span>Entre las variaciones diarias de las dos primeras series en el rango (' + nf(n, 0) + ' ruedas). Cerca de 1, se mueven juntas; cerca de −1, al revés.</span></div>'; }
+      $('gfxK').innerHTML = k;
+    });
+  }
+  function enc() { try { return btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.s, rg: ST.rg, d0: ST.d0, tr: ST.tr })))).replace(/=+$/, ''); } catch (e) { return ''; } }
+  function fromHash() { try { var h = new URLSearchParams(location.hash.slice(1)), g = h.get('g'); if (!g || h.get('tab') !== 'gfx') return false; var o = JSON.parse(decodeURIComponent(escape(atob(g)))); if (o && o.s) { ST = Object.assign(JSON.parse(JSON.stringify(DEF)), o); return true; } } catch (e) {} return false; }
+  function ready(cb) { addBonos(); addAcc().then(function () { opts(); cb && cb(); }); }
+
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-pre')) { var p = PRE[+b.getAttribute('data-pre')]; ST.s = JSON.parse(JSON.stringify(p[1])); ST.rg = p[2]; ST.d0 = ''; ST.tr = p[3] || 'lvl'; draw(); return; }
+    if (b.hasAttribute('data-rm')) { ST.s.splice(+b.getAttribute('data-rm'), 1); draw(); return; }
+    if (b.hasAttribute('data-ax')) { var s = ST.s[+b.getAttribute('data-ax')]; s.ax = s.ax === 'r' ? 'l' : 'r'; draw(); return; }
+    if (b.parentNode.id === 'gfxRg') { ST.rg = b.getAttribute('data-v'); ST.d0 = ''; draw(); return; }
+    if (b.parentNode.id === 'gfxTr') { ST.tr = b.getAttribute('data-v'); draw(); return; }
+    if (b.id === 'gfxAdd') { if (ST.s.length >= 8) { $('gfxN').textContent = 'Hasta 8 series por gráfico.'; return; } var o = { a: $('gfxA').value, ax: $('gfxAx').value }, op = $('gfxOp').value; if (op) { o.op = op; o.b = $('gfxB').value; } if (!CAT[o.a] || op && !CAT[o.b]) return; ST.s.push(o); draw(); return; }
+    if (b.id === 'gfxLink') { var url = location.origin + location.pathname + '#tab=gfx&g=' + enc(); var done = function () { b.title = 'Link copiado'; $('gfxN').textContent = 'Link copiado: quien lo abra ve este mismo gráfico.'; }; if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('Copiá el link', url); }); else prompt('Copiá el link', url); return; }
+    if (b.id === 'gfxX') { if (!ROWS) return; window.needLib(window.LIB_XLSX).then(function () { var hd = ['Fecha'].concat(ST.s.map(function (s) { return nameOf(s) + (unitOf(s) ? ' (' + unitOf(s) + ')' : ''); })), rows = [hd]; ROWS.X.forEach(function (t, i) { rows.push([bxDayStr(t)].concat(ROWS.al.map(function (a) { return a[i]; }))); }); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Graficador'); XLSX.writeFile(wb, 'Bonerio_Graficador_' + new Date().toISOString().slice(0, 10) + '.xlsx'); }).catch(function (e) { console.error('gfx xlsx', e); }); return; }
+  });
+  $('gfxOp').addEventListener('change', function () { $('gfxBL').style.display = this.value ? '' : 'none'; });
+  $('gfxD0').addEventListener('change', function () { ST.d0 = this.value || ''; draw(); });
+  var _tt = window.toggleTheme; if (_tt) window.toggleTheme = function () { _tt.apply(this, arguments); setTimeout(draw, 0); };
+  window.addEventListener('hashchange', function () { if (fromHash()) ready(draw); });
+  var _sw = window.switchTab; window.switchTab = function (id) { _sw.apply(this, arguments); if (id === 'gfx') { var gc = $('globalControls'); if (gc) gc.style.display = 'none'; ready(draw); } };
+  fromHash(); opts(); chips();
+  window.GFX = { draw: draw, add: function (s) { ST.s.push(s); draw(); }, cat: function () { return CAT; } };
+  if (root.classList.contains('active')) ready(draw);
 })();
 </script>
 </body>
