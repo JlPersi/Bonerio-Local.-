@@ -10226,7 +10226,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       var op = { d: d, t: t, k: k, vn: t === 'c' || t === 'v' ? q : 0, px: p > 0 ? Math.round(p * (F ? 1e6 : 1e4)) / (F ? 1e6 : 1e4) : 0, m: m > 0 ? m : 0, com: f > 0 ? f : 0 };
       if ((t === 'c' || t === 'v') && !(p > 0) && !(m > 0)) op.tr = 1; if (usd) op.cur = 'USD';
       Object.defineProperty(op, '_fk', { value: String(cells[di] instanceof Date ? cells[di].getTime() : cells[di]) + '|' + k, enumerable: false }); out.push(op); });
-    out.forEach(function (o) { var fe = FEE[o._fk]; if (fe > 0 && !(o.com > 0) && !o.tr) o.com = Math.round(fe * 100) / 100; });
+    var SM = {}; out.forEach(function (o) { if (FEE[o._fk] > 0 && !(o.com > 0) && !o.tr) SM[o._fk] = (SM[o._fk] || 0) + (o.m || 0); }); out.forEach(function (o) { var fe = FEE[o._fk], sm = SM[o._fk]; if (fe > 0 && sm > 0 && !(o.com > 0) && !o.tr) o.com = Math.round(fe * (o.m || 0) / sm * 100) / 100; }); /* la comisión del día se reparte entre las operaciones de esa especie según su importe (antes iba entera a cada una) */
     return { ops: out, no: why.d + why.k + why.q, why: why, ej: ej };
   }
   function ledLast(ops) { var d = ''; ops.forEach(function (o) { if (o.d && o.t !== 'i' && o.d > d) d = o.d; }); return d; } /* fecha del último movimiento cargado (sin las tenencias iniciales) */
