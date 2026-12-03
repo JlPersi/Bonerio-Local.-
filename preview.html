@@ -9432,7 +9432,10 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       cardH('pfRisk', 'Duración y key rate durations', 'Cuánto cambia el valor del portfolio si sube 1 pb la tasa de cada plazo. La duración modificada de cada bono se reparte entre los nodos de la curva según cuándo paga; la suma de las barras es la duración del portfolio. Cada grupo responde a su propia curva (pesos nominales, CER real, dólares), así que el total mezcla riesgos distintos. TAMAR y duales van con duración efectiva: la TAMAR futura acompaña a la tasa, así que casi no tienen riesgo de tasa; su riesgo es el margen (el chip Riesgo de margen, en tu portfolio).',
         '<div class="pfcv" style="margin-top:14px"><canvas id="pfKrC"></canvas></div><div style="overflow:auto;margin-top:14px"><table class="pft" id="pfKrT"></table></div><div class="pfg"><div style="overflow:auto"><table class="pft" id="pfStress"></table></div><div style="overflow:auto"><table class="pft" id="pfGrpT"></table></div></div>', 'Key_rate_durations') +
       cardH('pfFlow', 'Flujo de fondos proyectado', 'Lo que cobrás cada mes con tus nominales: renta y amortización. CER, TAMAR, duales y dólar linked con las proyecciones del escenario de Curva Pesos. El cambio de moneda usa el MEP de hoy ajustado por la devaluación de ese escenario, así los pesos de 2028 no se pasan a dólares con el MEP de hoy.',
-        '<div class="pfcv" style="height:340px"><canvas id="pfFlC"></canvas></div><div class="pfc" id="pfFlD" data-html2canvas-ignore="true" style="margin:12px 0 0;align-items:center;gap:10px"><select id="pfFlM" aria-label="Mes" style="width:auto;min-width:220px;padding:6px 10px;font-size:13px"></select><button class="act" id="pfFlGo" type="button" style="padding:6px 12px;font-size:13px">Ver detalle</button></div>' +
+        '<div class="pfcv" style="height:340px"><canvas id="pfFlC"></canvas></div><div id="pfFd" style="margin-top:22px;padding:2px 0"><div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between"><div style="min-width:0"><p class="qh" style="font-size:17px;margin:0 0 4px">Detalle de los cobros</p><p class="pfnote" id="pfFdN" style="margin:0"></p></div>' +
+        '<div class="pfc" data-html2canvas-ignore="true" style="margin:0;gap:10px;align-items:flex-end"><label>Desde<input type="month" id="pfFd0" style="width:150px"></label><label>Hasta<input type="month" id="pfFd1" style="width:150px"></label><label>Moneda<select id="pfFdC" style="width:200px"><option value="ARS">Pesos</option><option value="ARSr">Pesos constantes (de hoy)</option><option value="MEP">Dólares MEP</option><option value="CCL">Dólares CCL</option></select></label>' +
+        '<button class="act" type="button" id="pfFdX" style="padding:7px 12px;font-size:13px" title="Volver a todo el período">Todo</button><button class="act" type="button" id="pfFdCsv" style="padding:7px 12px;font-size:13px" title="Bajar la tabla en CSV (para Excel)">CSV</button><button class="act" type="button" id="pfFdImg" style="padding:7px 12px;font-size:13px" title="Bajar la tabla completa como imagen">Imagen</button></div></div>' +
+        '<div class="pfw" id="pfFdW" style="margin-top:12px;max-height:560px"><table class="pft" id="pfFdT"></table></div></div>' +
         '<div id="pfPayW" style="margin-top:22px"><p class="qh" style="font-size:17px;margin:0 0 4px">Calce con tus pagos</p><p class="pfnote" style="margin:0 0 12px">Cargá lo que tenés que pagar (sueldos, aguinaldo, impuestos, proveedores, alquiler) y la caja que tenés hoy: ves mes a mes si los cobros de la cartera alcanzan y desde cuándo te falta plata. La línea del gráfico son tus pagos.</p>' +
         '<div class="pfc"><label>Caja de hoy<input id="pfCash" inputmode="decimal" placeholder="0" style="width:150px"></label><label>Moneda de la caja<select id="pfCashC"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label><button class="act" id="pfPayAdd" data-html2canvas-ignore="true">+ Agregar pago</button></div>' +
         '<div style="overflow:auto;margin-top:10px"><table class="pft" id="pfPayT"></table></div><div class="pfchips" id="pfCalC" style="margin-top:14px"></div><div style="overflow:auto;margin-top:12px"><table class="pft" id="pfCalT"></table></div></div>', 'Flujo_portfolio') +
@@ -9576,12 +9579,15 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       var tm = e.target.closest('#pfTab th[data-m]'); if (tm) { var m = tm.getAttribute('data-m'); ST.msort = m === 'grp' ? (ST.msort === 'grp' ? '-grp' : ST.msort === '-grp' ? '' : 'grp') : ST.msort === m ? '-' + m : ST.msort === '-' + m ? '' : m; render(); return; }
       var th = e.target.closest('#pfAll th[data-s]'); if (th) { var s = th.getAttribute('data-s'); ST.sort = ST.sort === s ? '-' + s : s; renderPick(); }
     });
+    root.addEventListener('change', function (e) { if (e.target.closest('#pfFd0,#pfFd1,#pfFdC')) { if (e.target.id === 'pfFdC') ST.fdC = e.target.value; fdRender(); return; } });
     root.addEventListener('change', function (e) { var i = e.target.closest('.pfpy,#pfCash,#pfCashC'); if (!i) return; var PY = payOf();
       if (i.id === 'pfCash') { var v = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')); PY.cash = v > 0 ? v : 0; } else if (i.id === 'pfCashC') PY.cc = i.value;
       else { var q = PY.L[+i.getAttribute('data-i')], f = i.getAttribute('data-f'); if (!q) return; if (f === 'm') { var m = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')); q.m = m > 0 ? m : 0; } else q[f] = i.value; }
       savePay(); render(); });
     root.addEventListener('click', function (e) {
-      if (e.target.closest('#pfFlGo')) { var sk = document.getElementById('pfFlM').value; if (LFL && sk === 'all') flowMonth('todos', 'todos los meses', LFL.ks.reduce(function (a, k) { return a.concat(LFL.DT[k] || []); }, [])); else if (LFL && sk) flowMonth(sk, LFL.lab[LFL.ks.indexOf(sk)], LFL.DT[sk]); return; }
+      if (e.target.closest('#pfFdX')) { document.getElementById('pfFd0').value = ''; document.getElementById('pfFd1').value = ''; fdRender(); return; }
+      if (e.target.closest('#pfFdCsv')) { fdCsv(); return; }
+      if (e.target.closest('#pfFdImg')) { fdImg(); return; }
       var cb = e.target.closest('.pfCsv'); if (cb) { csvCard(cb.getAttribute('data-id'), cb.getAttribute('data-n')); return; } });
     root.addEventListener('click', function (e) { if (e.target.closest('#pfPayAdd')) { var PY = payOf(); PY.L.push({ n: '', m: 0, c: 'ARS', f: 'm', d0: bxDayStr(bxToday()).slice(0, 7) }); savePay(); render(); setTimeout(function () { var x = document.querySelectorAll('#pfPayT input[data-f="n"]'); if (x.length) x[x.length - 1].focus(); }, 50); return; }
       var b = e.target.closest('.pfpyX'); if (b) { payOf().L.splice(+b.getAttribute('data-i'), 1); savePay(); render(); } });
@@ -10600,10 +10606,8 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
         var t = bxDayNum(k + '-15'), f = ST.ccy === 'USD' ? (q.c === 'USD' ? 1 : 1 / (mep * dv(t))) : (q.c === 'USD' ? mep * dv(t) : 1); if (isFinite(f) && f > 0) pyM[k] = (pyM[k] || 0) + q.m * f; }); }); }
     ks.forEach(function (k) { M[k] = M[k] || {}; });
     var lab = ks.map(function (k) { return new Date(k + '-15T00:00:00Z').toLocaleDateString('es-AR', { month: 'short', year: '2-digit', timeZone: 'UTC' }); });
-    LFL = { ks: ks, lab: lab, M: M, py: pyM, DT: DT, G: G };
-    var fsel = document.getElementById('pfFlM'), fv = fsel ? fsel.value : '', fk = ks.filter(function (k) { return DT[k]; }), fw = document.getElementById('pfFlD');
-    if (fsel) { var fa = fk.reduce(function (a, k) { return a.concat(DT[k]); }, []); fsel.innerHTML = (fk.length > 1 ? '<option value="all">Todos los meses · ' + money(fa.reduce(function (a, q) { return a + q.v; }, 0)) + '</option>' : '') + fk.map(function (k) { var tt = DT[k].reduce(function (a, q) { return a + q.v; }, 0); return '<option value="' + k + '">' + new Date(k + '-15T00:00:00Z').toLocaleDateString('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' · ' + money(tt) + '</option>'; }).join(''); if (fk.indexOf(fv) >= 0 || (fv === 'all' && fk.length > 1)) fsel.value = fv; }
-    if (fw) fw.style.display = fk.length ? '' : 'none'; try { calce(ks, lab, M, pyM, mep); } catch (e) { console.error('port calce', e); }
+    LFL = { ks: ks, lab: lab, M: M, py: pyM, DT: DT, G: G, mep: mep, dv: dv }; try { fdRender(); } catch (e) { console.error('port detalle', e); }
+    try { calce(ks, lab, M, pyM, mep); } catch (e) { console.error('port calce', e); }
     var DSF = G.map(function (g) { return { label: GN[g], data: ks.map(function (k) { return M[k][g] || 0; }), backgroundColor: GC[g], borderRadius: 2, maxBarThickness: 36, order: 2 }; }); if (Object.keys(pyM).length) DSF.push({ type: 'line', label: 'Tus pagos', data: ks.map(function (k) { return pyM[k] || 0; }), borderColor: css('--bad'), backgroundColor: css('--bad'), borderWidth: 2, pointRadius: 2, stepped: 'middle', stack: 'py', order: 1 });
     CH.pfFlC = new Chart(cv, { type: 'bar', data: { labels: lab, datasets: DSF },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tx, usePointStyle: true } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + money(c.raw); }, footer: function (it) { return it.length && DT[ks[it[0].dataIndex]] ? 'Tocá para ver el detalle del mes' : ''; } } } },
@@ -10612,6 +10616,45 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
         scales: { x: { stacked: true, ticks: { color: tx, maxRotation: 0, autoSkip: true }, grid: { display: false } }, y: { stacked: true, ticks: { color: tx, callback: function (v) { return money(v); } }, grid: { color: bd }, title: { display: true, text: ST.ccy === 'USD' ? 'Dólares' : 'Pesos', color: mu } } } } });
   }
   var LFL = null;
+  function cclNow() { var q = window.PXQ || {}, P = [['AL30', 'AL30C'], ['GD30', 'GD30C'], ['AL35', 'AL35C']]; for (var i = 0; i < P.length; i++) { var a = q[P[i][0]], b = q[P[i][1]]; if (a && b && a.c > 0 && b.c > 0) return a.c / b.c; } return null; }
+  var FDCN = { ARS: 'pesos', ARSr: 'pesos constantes de hoy', MEP: 'dólares MEP', CCL: 'dólares CCL' };
+  function fdData() { // cada cobro del período elegido, pasado a la moneda elegida
+    if (!LFL) return null; var c = ST.fdC || (ST.ccy === 'USD' ? 'MEP' : 'ARS'), d0 = (document.getElementById('pfFd0') || {}).value || '', d1 = (document.getElementById('pfFd1') || {}).value || '';
+    var mep = LFL.mep, dv = LFL.dv, ccl = c === 'CCL' ? cclNow() : null, c0 = NaN; if (c === 'CCL' && !(ccl > 0)) c = 'MEP';
+    if (c === 'ARSr') { try { c0 = X.ixProj('CER', bxToday()).v; } catch (e) {} if (!(c0 > 0)) c = 'ARS'; }
+    var L = []; LFL.ks.forEach(function (k) { if ((d0 && k < d0) || (d1 && k > d1)) return; (LFL.DT[k] || []).forEach(function (q) { L.push(q); }); });
+    L.sort(function (a, b) { return a.t - b.t || b.a - a.a; });
+    var R = L.map(function (q) { var usd = q.x.fccy === 'USD', ars = usd ? q.a * mep * dv(q.t) : q.a, v;
+      if (c === 'ARS') v = ars; else if (c === 'ARSr') { var ci = NaN; try { ci = X.ixProj('CER', q.t).v; } catch (e) {} v = ci > 0 ? ars * c0 / ci : ars; }
+      else v = usd ? q.a : q.a / ((c === 'CCL' ? ccl : mep) * dv(q.t));
+      return { q: q, v: v, usd: usd }; });
+    return { c: c, R: R, tot: R.reduce(function (a, r) { return a + (isFinite(r.v) ? r.v : 0); }, 0), d0: d0, d1: d1 };
+  }
+  function fdMoney(v, c) { return (c === 'MEP' || c === 'CCL' ? 'US$ ' + fm(v, 2) : '$ ' + fm(v, 0)); }
+  function fdRender() {
+    var tb = document.getElementById('pfFdT'), nt = document.getElementById('pfFdN'), w = document.getElementById('pfFd'); if (!tb) return; var D = fdData();
+    var all = LFL ? LFL.ks.some(function (k) { return LFL.DT[k]; }) : false; w.style.display = all ? '' : 'none'; if (!D) return;
+    var sc = document.getElementById('pfFdC'); if (sc && sc.value !== D.c) sc.value = D.c;
+    var dd = function (t) { return bxDayStr(t).split('-').reverse().join('/'); }, org = function (r) { return (r.usd ? 'US$ ' : '$ ') + fm(r.q.a, r.usd ? 2 : 0); };
+    if (!D.R.length) { tb.innerHTML = '<tbody><tr><td class="l" style="color:var(--mu)">No hay cobros entre esas fechas.</td></tr></tbody>'; nt.textContent = ''; return; }
+    tb.innerHTML = '<thead><tr><th class="l">Fecha</th><th class="l">Bono</th><th class="l">Grupo</th><th>Nominales</th><th>Cobro</th><th>En ' + FDCN[D.c] + '</th><th>Peso</th></tr></thead><tbody>' + D.R.map(function (r) { var q = r.q; return '<tr><td class="l">' + dd(q.t) + '</td><td class="k">' + q.x.k + '</td><td class="l"><i class="pfdot" style="background:' + GC[q.x.grp] + '"></i>' + esc(q.x.tipo || GN[q.x.grp] || '') + '</td><td>' + fm(q.x.n, 0) + '</td><td>' + org(r) + '</td><td>' + fdMoney(r.v, D.c) + '</td><td>' + (D.tot ? fm(r.v / D.tot * 100, 1) + '%' : '—') + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td class="l" colspan="5">Total (' + D.R.length + (D.R.length > 1 ? ' cobros' : ' cobro') + ')</td><td>' + fdMoney(D.tot, D.c) + '</td><td>100%</td></tr></tfoot>';
+    nt.textContent = 'Del ' + dd(D.R[0].q.t) + ' al ' + dd(D.R[D.R.length - 1].q.t) + ', en ' + FDCN[D.c] + '. ' + (D.c === 'ARSr' ? 'Pesos de hoy: cada cobro se descuenta por la inflación proyectada (CER del escenario de Curva Pesos). ' : D.c === 'ARS' ? '' : 'Los pesos se pasan al ' + (D.c === 'CCL' ? 'CCL' : 'MEP') + ' de hoy ajustado por la devaluación del escenario de Curva Pesos. ') + 'Si el día de pago no es hábil, cobrás el siguiente día hábil.';
+  }
+  function fdCsv() {
+    var D = fdData(); if (!D || !D.R.length) return; var mn = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var n = function (v, k) { return isFinite(v) ? String(Math.round(v * Math.pow(10, k)) / Math.pow(10, k)).replace('.', ',') : ''; }, dg = D.c === 'MEP' || D.c === 'CCL' ? 2 : 2;
+    var q = function (v) { v = String(v == null ? '' : v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var R = [['Fecha', 'Año', 'Mes', 'Bono', 'Grupo', 'Nominales', 'Moneda del cobro', 'Cobro en su moneda', 'En ' + FDCN[D.c], 'Peso %']].concat(D.R.map(function (r) { var s = bxDayStr(r.q.t); return [s.split('-').reverse().join('/'), s.slice(0, 4), mn[+s.slice(5, 7) - 1], r.q.x.k, r.q.x.tipo || GN[r.q.x.grp] || '', n(r.q.x.n, 0), r.usd ? 'USD' : 'ARS', n(r.q.a, 2), n(r.v, dg), D.tot ? n(r.v / D.tot * 100, 2) : '']; }), [['Total', '', '', '', '', '', '', '', n(D.tot, dg), '100']]);
+    var out = R.map(function (r) { return r.map(q).join(';'); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out + '\r\n'], { type: 'text/csv;charset=utf-8' })); a.download = 'Bonerio_Cobros_' + (D.d0 || 'inicio') + '_a_' + (D.d1 || 'fin') + '_' + D.c + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function fdImg() { // la tabla entera, sin el scroll
+    var w = document.getElementById('pfFdW'), D = fdData(); if (!w || !window.snapshotCanvas) return; var mh = w.style.maxHeight; w.style.maxHeight = 'none';
+    var done = function () { w.style.maxHeight = mh; };
+    window.snapshotCanvas('pfFd', 2).then(function (cv) { done(); window.saveCanvasPng(cv, 'Bonerio_Cobros_' + (D && D.d0 || 'inicio') + '_a_' + (D && D.d1 || 'fin')); }, function (e) { done(); console.error(e); });
+  }
   function csvCard(id, name) { // los datos de la tarjeta en CSV: ; como separador y coma decimal, para que Excel en castellano lo abra en columnas
     var card = document.getElementById(id); if (!card) return; var B = [];
     var num = function (n) { return isFinite(n) ? String(Math.round(n * 100) / 100).replace('.', ',') : ''; };
@@ -10626,9 +10669,6 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       LFL.ks.forEach(function (k) { var m = LFL.M[k] || {}, t = LFL.G.reduce(function (a, g) { return a + (m[g] || 0); }, 0), p = LFL.py[k] || 0;
         R.push([k.slice(0, 4), mn[+k.slice(5, 7) - 1], String(+k.slice(5, 7))].concat(LFL.G.map(function (g) { return num(m[g] || 0); }), [num(t)], hp ? [num(p), num(t - p)] : [])); });
       B.push(['Flujo de fondos proyectado (' + (ST.ccy === 'USD' ? 'dólares' : 'pesos') + ')', R]);
-      var D = [['Fecha', 'Bono', 'Grupo', 'Nominales', 'Moneda del cobro', 'Cobro en su moneda', ST.ccy === 'USD' ? 'En dólares' : 'En pesos']];
-      LFL.ks.forEach(function (k) { (LFL.DT[k] || []).slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (q) { D.push([bxDayStr(q.t).split('-').reverse().join('/'), q.x.k, q.x.tipo || GN[q.x.grp] || '', num(q.x.n), q.x.fccy === 'USD' ? 'USD' : 'ARS', num(q.a), num(q.v)]); }); });
-      if (D.length > 1) B.push(['Detalle de cada pago', D]);
     } else card.querySelectorAll('canvas').forEach(function (cv) { var ch = typeof Chart !== 'undefined' && Chart.getChart ? Chart.getChart(cv) : null; if (!ch || !cv.offsetParent) return;
       var ds = ch.data.datasets || [], lb = ch.data.labels || [], R = [];
       if (lb.length && ds.every(function (d) { return (d.data || []).every(function (v) { return v == null || typeof v !== 'object'; }); })) { R.push([''].concat(ds.map(function (d) { return d.label || ''; }))); lb.forEach(function (l, i) { R.push([typeof l === 'number' ? num(l) : [].concat(l).join(' ')].concat(ds.map(function (d) { var v = d.data[i]; return v == null ? '' : num(+v); }))); }); }
