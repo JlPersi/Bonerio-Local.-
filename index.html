@@ -978,6 +978,7 @@ main > h1.hm-h1 { display: flex; align-items: center; gap: 12px }
 #home .hm-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px }
 #home .card { margin: 0 }
 #home .hm-c h3 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+#home .hm-h3r { display: inline-flex; align-items: center; gap: 10px } #home .hm-bell { background: none; border: 1px solid var(--bd); border-radius: 9px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--mu); cursor: pointer; padding: 0; transition: transform .15s } #home .hm-bell:hover { color: var(--ac); border-color: var(--ac) } #home .hm-bell.on { color: var(--ac); border-color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent) } #home .hm-bell.on svg path:first-child { fill: currentColor } #home .hm-bell.pop { transform: scale(1.18) }
 #home .hm-c h3 a { font-size: 13px; font-weight: 600; color: var(--ac); cursor: pointer; white-space: nowrap; text-decoration: none }
 #home .hm-c .qs { margin: 4px 0 10px; color: var(--mu); font-size: 13px }
 #home .hm-ch { position: relative; height: 290px }
@@ -5495,6 +5496,9 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     fetch('data/volumen_lite.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (o) {
       if (!D) { D = o; try { window.VOLX.adtv = calcAdtv(); } catch (e) { console.error(e); } D = null; T = {}; } flushAdtv();
     }).catch(function () { load(); });
+  }, pick: function (k) { // abre el detalle de un bono (lo usa la tarjeta Volumen inusual del Inicio)
+    ST.view = 'bono'; ST.fam = 'all'; FMU = false; ST.ex = [k]; ST.w = 20; ST.sel = k; var go = function () { render(); var dt = document.getElementById('vlDet'); if (dt) setTimeout(function () { dt.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); };
+    if (D) go(); else { RQ.push(function () { ST.sel = k; go(); }); load(); }
   }, raw: function (cb) { // la serie tal cual (la usa la pestaña Dólar), o null si no se pudo leer
     if (D) { cb(D); return; } if (err) { cb(null); return; } RQ.push(cb); load();
   }, day: function (cb) { // la última rueda (la de hoy en vivo si ya empezó) por bono, en pesos, contra su promedio de 20 ruedas: la usa el botón flotante de volumen
@@ -8826,9 +8830,11 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     mep: ['Dólar MEP', 2, 0, 2, '', 'Dólar', ['Bono (opcional)', 'AL30']], ccl: ['Dólar CCL', 2, 0, 2, '', 'Dólar', ['Bono (opcional)', 'AL30']], oficial: ['Dólar oficial (A3500)', 0, 0, 2, '', 'Dólar'],
     canje: ['Canje (CCL contra MEP)', 2, 0, 2, '%', 'Dólar', ['Bono (opcional)', 'AL30']], brecha: ['Brecha MEP contra oficial', 0, 0, 2, '%', 'Dólar'], brechaccl: ['Brecha CCL contra oficial', 0, 0, 2, '%', 'Dólar'],
     futuro: ['Futuro de dólar', 2, 0, 2, '', 'Futuros y tasas', ['Contrato', 'NOV26 o 1']], implicita: ['Tasa implícita de un futuro (TNA)', 2, 0, 2, '%', 'Futuros y tasas', ['Contrato', 'NOV26 o 1']],
-    caucion: ['Caución en pesos (TNA)', 2, 0, 2, '%', 'Futuros y tasas', ['Plazo (días)', '1']], ratio: ['Ratio entre dos especies', 1, 1, 4, '', 'Especie'], riesgo: ['Riesgo país', 0, 0, 0, ' pb', 'Dólar']
+    caucion: ['Caución en pesos (TNA)', 2, 0, 2, '%', 'Futuros y tasas', ['Plazo (días)', '1']], ratio: ['Ratio entre dos especies', 1, 1, 4, '', 'Especie'], riesgo: ['Riesgo país', 0, 0, 0, ' pb', 'Dólar'],
+    volinusual: ['Volumen inusual (cualquier ticker)', 0, 0, 0, '', 'Señales de la página'], oportunidades: ['Oportunidades que detecta la página', 0, 0, 0, '', 'Señales de la página']
   };
-  var GRP = ['Especie', 'Bonos', 'Dólar', 'Futuros y tasas'];
+  var GRP = ['Especie', 'Bonos', 'Dólar', 'Futuros y tasas', 'Señales de la página'];
+  var SIG = { volinusual: 'Volumen inusual', oportunidades: 'Oportunidades que detecta la página' }; // señales de las tarjetas del Inicio: no tienen valor; avisan cada señal nueva y siguen activas
   var CAN = { ambos: 'Notificación y mail', push: 'Solo notificación', mail: 'Solo mail' };
   var PX = {}, OFI = null, RP = null, AV = null, pxT = 0, AL = null, REP = null, NOCANAL = false, busy = false, CARD = null, cardT = 0;
   function auth() { return window.BLAUTH ? window.BLAUTH() : null; }
@@ -8869,6 +8875,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   var fv = function (v, m) { var d = M[m] || M.precio; return v == null ? '—' : nf(v, d[3]) + d[4]; };
   var name = function (a) {
     var m = a.metrica, tk = (a.ticker || '').toUpperCase(), t = { precio: 'Precio', var: 'Variación', volumen: 'Volumen', mep: 'Dólar MEP', ccl: 'Dólar CCL', oficial: 'Dólar oficial', canje: 'Canje', brecha: 'Brecha MEP', brechaccl: 'Brecha CCL', ratio: 'Ratio', riesgo: 'Riesgo país', tir: 'TIR', tna: 'TNA', paridad: 'Paridad', dur: 'Duration', spread: 'Spread', futuro: 'Futuro', implicita: 'Tasa implícita', caucion: 'Caución' }[m] || m;
+    if (SIG[m]) return SIG[m];
     if (m === 'ratio' || m === 'spread') return t + ' ' + tk + (m === 'spread' ? ' / ' : '/') + (a.ticker2 || '').toUpperCase();
     if (/^(futuro|implicita)$/.test(m)) return t + ' ' + (!tk || /^\d+$/.test(tk) ? ((tk || '1') === '1' ? '1.er contrato' : tk + '.º contrato') : tk.replace(/^DLR\//, ''));
     if (m === 'caucion') return t + ' a ' + (tk || '1') + ' día' + ((tk || '1') === '1' ? '' : 's');
@@ -8897,7 +8904,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       '<div class="bx" id="alRep"><h4>Newsletter: resumen de mercado por mail</h4><p>Dólares, riesgo país, curvas, lo que más se movió y lo que viene en el calendario. Elegí cada cuánto: diario (al cierre de cada rueda), semanal (los viernes, con el balance de la semana) o mensual (la última rueda del mes, con el balance del mes).</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="alRs"></span><select id="alRf" style="min-width:0;width:auto"><option value="diario">Diario</option><option value="semanal">Semanal</option><option value="mensual">Mensual</option></select><button class="ab sec" id="alRb">Suscribirme</button></div><div class="msg" id="alRm"></div></div></div>' +
       '<div class="rs"><h4 style="margin:0 0 12px">Nueva alerta</h4><div class="rc"><label>Qué mirar<select id="alM">' + GRP.map(function (g) { return '<optgroup label="' + g + '">' + Object.keys(M).filter(function (k) { return M[k][5] === g; }).map(function (k) { return '<option value="' + k + '">' + M[k][0] + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>' +
       '<label id="alT1l"><span>Especie</span><input class="tk" id="alT1" list="alDl" placeholder="AL30"></label><label id="alT2l">Contra<input class="tk" id="alT2" list="alDl" placeholder="AL30"></label>' +
-      '<label>Cuando<select id="alOp" style="width:200px"><option value=">">sube por encima de</option><option value="<">baja por debajo de</option></select></label><label>Valor<input id="alV" type="number" step="any"></label>' +
+      '<label id="alOpl">Cuando<select id="alOp" style="width:200px"><option value=">">sube por encima de</option><option value="<">baja por debajo de</option></select></label><label id="alVl">Valor<input id="alV" type="number" step="any"></label>' +
       '<label>Avisarme por<select id="alC" style="width:190px">' + Object.keys(CAN).map(function (k) { return '<option value="' + k + '">' + CAN[k] + '</option>'; }).join('') + '</select></label><label>Nota (opcional)<input class="nt" id="alN" maxlength="120" placeholder="ej. vender la mitad"></label>' +
       '<button class="ab" id="alAdd">Crear alerta</button></div><datalist id="alDl"></datalist><div class="msg" id="alNow"></div><div id="alCard"></div></div>' +
       '<div class="rs"><h4 style="margin:0 0 12px">Mis alertas</h4><div id="alL"><p class="note">Cargando…</p></div></div></div></div>' +
@@ -8915,10 +8922,11 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     form();
   }
   function form() {
-    var m = M[$('alM').value], lb = m[6] || ['Especie', 'AL30']; $('alT1l').style.display = m[1] ? '' : 'none'; $('alT2l').style.display = m[2] ? '' : 'none';
+    var m = M[$('alM').value], lb = m[6] || ['Especie', 'AL30'], sg = !!SIG[$('alM').value]; $('alT1l').style.display = m[1] ? '' : 'none'; $('alT2l').style.display = m[2] ? '' : 'none'; $('alOpl').style.display = $('alVl').style.display = sg ? 'none' : '';
     $('alT1l').firstChild.textContent = lb[0]; $('alT1').placeholder = lb[1]; $('alT1').style.width = /NOV26/.test(lb[1]) ? '130px' : ''; list(); now();
   }
   function now() {
+    if (SIG[$('alM').value]) { $('alNow').innerHTML = '<span style="color:var(--mu)">' + ($('alM').value === 'volinusual' ? 'Te avisamos cuando un ticker opera 3 veces o más su volumen habitual: en la rueda de hoy (a esta hora) o en la última rueda cerrada.' : 'Te avisamos cada señal nueva de la tarjeta Oportunidades del Inicio (forwards, rotaciones, caro o barato, dólar, futuros, breakevens).') + ' No se pausa: sigue avisando hasta que la borres.</span>'; card(); return; }
     var a = { metrica: $('alM').value, ticker: $('alT1').value, ticker2: $('alT2').value }, v = val(a), m = M[a.metrica], srv = /^(tir|tna|paridad|dur|spread|futuro|implicita|caucion)$/.test(a.metrica);
     var hh = srv && AV && AV.ts ? ' <span style="color:var(--mu)">(foto de las ' + new Date(AV.ts.replace('Z', ':00Z')).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ')</span>' : '';
     $('alNow').innerHTML = v != null ? 'Ahora: <b>' + fv(v, a.metrica) + '</b>' + hh : (m[1] === 1 && !a.ticker ? '' : '<span style="color:var(--mu)">' + (a.metrica === 'tna' ? 'La TNA es para Lecaps y Boncaps.' : a.metrica === 'paridad' ? 'La paridad es para bonos en dólares (Globales, Bonares, ONs y provinciales).' : 'Sin dato en vivo para eso todavía.') + '</span>');
@@ -8952,14 +8960,15 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   function msg(id, t, ok) { var m = $(id); if (m) { m.textContent = t || ''; m.style.color = ok === false ? 'var(--bad)' : 'var(--mu)'; } }
   function fetchAll() {
     var A = auth(); if (!A) return;
-    A.sb.from('alertas').select('*').order('creada_en', { ascending: false }).then(function (r) { AL = r.error ? [] : r.data || []; if (r.error) msg('alNow', 'No se pudieron leer las alertas: ' + r.error.message, false); draw(); });
+    A.sb.from('alertas').select('*').order('creada_en', { ascending: false }).then(function (r) { AL = r.error ? [] : r.data || []; if (r.error) msg('alNow', 'No se pudieron leer las alertas: ' + r.error.message, false); draw(); bells(); });
     A.sb.from('reporte').select('activo,frecuencia').eq('user_id', A.user.id).maybeSingle().then(function (r) { if (r.error) return A.sb.from('reporte').select('activo').eq('user_id', A.user.id).maybeSingle(); REPF = (r.data && r.data.frecuencia) || 'diario'; return r; }).then(function (r) { REP = !r.error && r.data ? !!r.data.activo : false; draw(); }); // frecuencia: columna nueva; sin ella, diario
   }
   function add() {
     var A = auth(); if (!A || busy) return; var m = $('alM').value, t1 = $('alT1').value.trim().toUpperCase(), t2 = $('alT2').value.trim().toUpperCase(), v = parseFloat($('alV').value);
     if (M[m][1] === 1 && !t1) return msg('alNow', 'Poné ' + ((M[m][6] || ['la especie'])[0]).toLowerCase().replace(/^bono$/, 'el bono').replace(/^letra$/, 'la letra').replace(/^especie$/, 'la especie') + ' (por ejemplo ' + (M[m][6] || [0, 'AL30'])[1] + ').', false); if (M[m][2] && !t2) return msg('alNow', 'Poné la segunda especie.', false);
+    if (SIG[m] && (AL || []).some(function (x) { return x.metrica === m; })) return msg('alNow', 'Ya tenés esa alerta (abajo, en Mis alertas).', false); if (SIG[m]) v = m === 'volinusual' ? 3 : 0;
     if (m === 'caucion' && t1 && !/^\d+$/.test(t1)) return msg('alNow', 'El plazo de la caución va en días (1, 7, 30…).', false); if (!isFinite(v)) return msg('alNow', 'Poné el valor.', false);
-    var row = { email: A.user.email, metrica: m, ticker: M[m][1] ? t1 : null, ticker2: M[m][2] ? t2 : null, op: $('alOp').value, valor: v, nota: $('alN').value.trim() || null, activa: true };
+    var row = { email: A.user.email, metrica: m, ticker: M[m][1] ? t1 : null, ticker2: M[m][2] ? t2 : null, op: SIG[m] ? '>' : $('alOp').value, valor: v, nota: $('alN').value.trim() || null, activa: true };
     if (!NOCANAL) row.canal = $('alC').value;
     busy = true; $('alAdd').disabled = true;
     A.sb.from('alertas').insert(row).then(function (r) {
@@ -8970,6 +8979,15 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       if ($('alC').value !== 'mail' && (!('Notification' in window) || Notification.permission !== 'granted')) msg('alPm', 'Activá las notificaciones para que te lleguen a este dispositivo.');
     });
   }
+  /* la campanita de las tarjetas Oportunidades y Volumen inusual del Inicio: crea o borra la alerta de esa señal (notificación y mail) */
+  function bells() { document.querySelectorAll('[data-bell]').forEach(function (b) { var m = b.getAttribute('data-bell'), on = !!auth() && (AL || []).some(function (x) { return x.metrica === m; }); b.classList.toggle('on', on); b.title = on ? 'Te avisamos cada señal nueva (tocá para dejar de recibirlas)' : 'Avisarme cuando aparezca una señal nueva'; }); }
+  window.ALSIG = { paint: function () { if (AL == null && auth()) { AL = []; fetchAll(); } bells(); }, toggle: function (m, done) {
+    var A = auth(); if (!A) { if (window.switchTab) window.switchTab('alert'); return; }
+    var go = function () { var ex = (AL || []).filter(function (x) { return x.metrica === m; })[0];
+      var q = ex ? A.sb.from('alertas').delete().eq('id', ex.id) : A.sb.from('alertas').insert(NOCANAL ? { email: A.user.email, metrica: m, op: '>', valor: m === 'volinusual' ? 3 : 0, activa: true } : { email: A.user.email, metrica: m, op: '>', valor: m === 'volinusual' ? 3 : 0, activa: true, canal: 'ambos' });
+      q.then(function (r) { if (r.error) { if (done) done(r.error.message); return; } fetchAll(); if (done) done(null, !ex); if (!ex && (!('Notification' in window) || Notification.permission !== 'granted')) pushOn(); }); };
+    if (AL == null) A.sb.from('alertas').select('*').then(function (r) { AL = r.data || []; go(); }); else go();
+  } };
   function toggle(id) { var A = auth(), a = (AL || []).filter(function (x) { return x.id === id; })[0]; if (!A || !a) return; A.sb.from('alertas').update({ activa: !a.activa, disparada_en: a.activa ? a.disparada_en : null }).eq('id', id).then(fetchAll); }
   function del(id) { var A = auth(); if (!A) return; A.sb.from('alertas').delete().eq('id', id).then(fetchAll); }
   function b64(s) { var p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; }
@@ -9002,8 +9020,8 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     if (AL == null) return;
     $('alL').innerHTML = AL.length ? AL.map(function (a) {
       var v = val(a), dis = a.disparada_en ? new Date(a.disparada_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null;
-      return '<div class="li' + (a.activa ? '' : ' off') + '"><div><b class="nm" data-see="' + a.id + '" title="Ver el activo">' + esc(name(a)) + '</b><small>' + (a.op === '>' ? 'sube por encima de ' : 'baja por debajo de ') + fv(a.valor, a.metrica) + (a.nota ? ' · ' + esc(a.nota) : '') + '</small></div>' +
-        '<div><small>Ahora</small><b>' + fv(v, a.metrica) + '</b></div><div><small>Aviso</small>' + esc(CAN[a.canal] || CAN.ambos) + '</div>' +
+      return '<div class="li' + (a.activa ? '' : ' off') + '"><div><b class="nm" data-see="' + a.id + '" title="Ver el activo">' + esc(name(a)) + '</b><small>' + (SIG[a.metrica] ? 'cada señal nueva' + (a.disparada_en ? ' · el último aviso, el ' + new Date(a.disparada_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '') : (a.op === '>' ? 'sube por encima de ' : 'baja por debajo de ') + fv(a.valor, a.metrica)) + (a.nota ? ' · ' + esc(a.nota) : '') + '</small></div>' +
+        '<div><small>Ahora</small><b>' + (SIG[a.metrica] ? '—' : fv(v, a.metrica)) + '</b></div><div><small>Aviso</small>' + esc(CAN[a.canal] || CAN.ambos) + '</div>' +
         '<div><small>Estado</small>' + (a.activa ? '<span class="st ok">Activa</span>' : dis ? '<span class="st no">Saltó el ' + dis + '</span>' : '<span class="st no">Pausada</span>') + '</div>' +
         '<div class="bt"><button data-tg="' + a.id + '">' + (a.activa ? 'Pausar' : 'Reactivar') + '</button><button data-del="' + a.id + '">Borrar</button></div></div>';
     }).join('') : '<p class="note">Todavía no tenés alertas.</p>';
@@ -12067,12 +12085,13 @@ window.USTX = (function () {
 
   /* ---------- portada ---------- */
   var MK = function (id, t, go) { return '<div class="hm-t" data-go="' + go + '" id="hk_' + id + '"><small>' + t + '</small><b>—</b><div class="d">&nbsp;</div><div class="s">&nbsp;</div><svg viewBox="0 0 100 34" preserveAspectRatio="none"></svg></div>'; };
-  var card = function (id, t, go, sub, body) { return '<div class="card hm-c" data-norf id="' + id + '"><h3>' + t + (go ? '<a data-go="' + go + '">Ver más →</a>' : '') + '</h3>' + (sub ? '<p class="qs">' + sub + '</p>' : '') + body + '</div>'; };
+  var BELL = function (m) { return '<button type="button" class="hm-bell" data-bell="' + m + '" data-html2canvas-ignore="true" aria-label="Avisarme"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>'; };
+  var card = function (id, t, go, sub, body, bell) { return '<div class="card hm-c" data-norf id="' + id + '"><h3>' + t + (bell ? '<span class="hm-h3r">' + (go ? '<a data-go="' + go + '">Ver más →</a>' : '') + BELL(bell) + '</span>' : go ? '<a data-go="' + go + '">Ver más →</a>' : '') + '</h3>' + (sub ? '<p class="qs">' + sub + '</p>' : '') + body + '</div>'; };
   home.innerHTML =
     '<div class="hm-hero"><div><h2>El mercado de hoy</h2><p id="hmSub">Lo más importante de la renta fija argentina en una pantalla. Tocá cualquier tarjeta para ver el detalle.</p></div><button class="icon-btn" id="hmDl" data-html2canvas-ignore="true" title="Descargar el Inicio completo en HD (para compartir)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button></div>' +
     '<div class="hm-k">' + MK('rp', 'Riesgo país', 'curva:rpCard') + MK('mep', 'Dólar MEP · AL30', 'dol') + MK('ccl', 'CCL · acciones', 'dol') + MK('ofi', 'Oficial · A3500', 'dol') + MK('tam', 'TAMAR · TNA', 'pesos') + '</div>' +
-    '<div class="hm-gv">' + card('hmOPP', 'Oportunidades que detecta la página', '', 'Señales calculadas con los precios de ahora. Tocá una para ir a su pestaña. No son recomendaciones de inversión.', '<div id="hmOPPb"><p class="qs">Calculando…</p></div>') +
-    card('hmVOL', 'Volumen inusual', 'vol', 'Lo operado contra lo habitual de cada ticker. Tocá uno para ir a Volumen.', '<div id="hmVOLb"><p class="qs">Calculando…</p></div>') + '</div>' +
+    '<div class="hm-gv">' + card('hmOPP', 'Oportunidades que detecta la página', '', 'Señales calculadas con los precios de ahora. Tocá una para ir a su pestaña. No son recomendaciones de inversión.', '<div id="hmOPPb"><p class="qs">Calculando…</p></div>', 'oportunidades') +
+    card('hmVOL', 'Volumen inusual', 'vol', 'Lo operado contra lo habitual de cada ticker. Tocá uno para ir a Volumen.', '<div id="hmVOLb"><p class="qs">Calculando…</p></div>', 'volinusual') + '</div>' +
     '<div class="hm-g">' +
       card('hmRP', 'Riesgo país', 'curva:rpCard', '', '<div class="hm-per" id="hmRPp"><button data-n="21">1M</button><button data-n="63">3M</button><button data-n="126" class="on">6M</button><button data-n="252">1A</button></div><div class="hm-ch"><canvas id="hmRPc"></canvas></div>') +
       card('hmUSD', 'Curva Globales y Bonares', 'curva', 'TIR contra duración modificada, al precio de la especie elegida arriba (MEP o cable).', '<div class="hm-ch"><canvas id="hmUSDc"></canvas></div>') +
@@ -12115,7 +12134,7 @@ window.USTX = (function () {
     }).catch(function (e) { console.error(e); fin(); alert('No se pudo generar la imagen: ' + e.message); });
   };
   home.addEventListener('click', function (e) {
-    var g = e.target.closest('[data-go]'); if (!g) return; var fwp = g.getAttribute('data-fwp'); if (fwp && window.thPair) { window.thPair.apply(null, fwp.split('_')); return; } var p = g.getAttribute('data-go').split(':'), brp = g.getAttribute('data-brp'), pair = g.getAttribute('data-pair'), ps = $('spreadPairSelect'); if (brp && window.brcPreset) window.brcPreset(brp);
+    var g = e.target.closest('[data-go]'); if (!g) return; var vk = g.getAttribute('data-vk'); if (vk && window.VOLX && window.VOLX.pick) { window.switchTab('vol'); if ($('vol') && $('vol').classList.contains('active')) window.VOLX.pick(vk); return; } var fwp = g.getAttribute('data-fwp'); if (fwp && window.thPair) { window.thPair.apply(null, fwp.split('_')); return; } var p = g.getAttribute('data-go').split(':'), brp = g.getAttribute('data-brp'), pair = g.getAttribute('data-pair'), ps = $('spreadPairSelect'); if (brp && window.brcPreset) window.brcPreset(brp);
     if (pair && ps && ps.querySelector('option[value="' + pair + '"]')) { ps.value = pair; if (window.updateSpreadChart) window.updateSpreadChart(); } // ley local o NY: abre el par en el panel de Z-Score
     window.switchTab(p[0]); setTimeout(function () { var el = p[1] && $(p[1]); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); }, 120);
   });
@@ -12253,7 +12272,7 @@ window.USTX = (function () {
     var el = $('hmOPPb'); if (!el) return;
     var X = window.PSX, q = window.PXQ || {}, A = window.VOLX && window.VOLX.adtv, MIN = 300e6, D = DATA || {}, out = [];
     var ok = function (x) { return x && x.c > 0; }, sgn = function (v, d) { return (v > 0 ? '+' : '') + nf(v, d || 0); };
-    var cats = [], add = function (cat, go, t, d) { cats.push(cat); var g = go.split('|'); out.push('<div class="it" data-go="' + g[0] + '"' + (g[1] ? ' data-brp="' + g[1] + '"' : '') + (g[2] ? ' data-pair="' + g[2] + '"' : '') + (g[3] ? ' data-fwp="' + g[3] + '"' : '') + ' title="' + d.replace(/"/g, '&quot;') + '"><span class="tg">' + cat + '</span><b>' + t + '</b><span class="d">' + d + '</span></div>'); };
+    var cats = [], add = function (cat, go, t, d) { cats.push(cat); var g = go.split('|'); out.push('<div class="it" data-go="' + g[0] + '"' + (g[1] ? ' data-brp="' + g[1] + '"' : '') + (g[2] ? ' data-pair="' + g[2] + '"' : '') + (g[3] ? ' data-fwp="' + g[3] + '"' : '') + (g[4] ? ' data-vk="' + g[4] + '"' : '') + ' title="' + d.replace(/"/g, '&quot;') + '"><span class="tg">' + cat + '</span><b>' + t + '</b><span class="d">' + d + '</span></div>'); };
     var spr = function (ks, fam) { var o = ks.map(function (k) { var x = q[fam === 'usd' ? k + 'D' : k]; return x && x.bid > 0 && x.ask >= x.bid ? k + ' ' + nf((x.ask - x.bid) / ((x.ask + x.bid) / 2) * 100, 2) + '%' : null; }).filter(Boolean); return o.length ? ' Spread de la punta: ' + o.join(' · ') + '.' : ''; }; // liquidez real: si la oportunidad se puede ejecutar
     var stat = function (a) { var m = a.reduce(function (s, x) { return s + x; }, 0) / a.length, v = a.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / Math.max(1, a.length - 1); return { m: m, sd: Math.sqrt(v) }; };
     if (window.SINTX && Date.now() - sxT > 180000) { sxT = Date.now(); window.SINTX(function (d) { SX = d; if (home.classList.contains('active')) opps(); }); }
@@ -12317,12 +12336,12 @@ window.USTX = (function () {
       if (el0 >= 30) {
         Object.keys(q).forEach(function (t) { var o = q[t]; if (!(o && o.v > 0 && o.c > 0)) return; var b = t, f = 1; if (/[DC]$/.test(t) && q[t.slice(0, -1)]) { b = t.slice(0, -1); f = t.slice(-1) === 'D' ? mepA : (cclA || mepA); } tod[b] = (tod[b] || 0) + o.v * o.c / 100 * f; });
         Object.keys(tod).map(function (k) { return { k: k, v: tod[k], r: A[k] >= MIN ? tod[k] / (A[k] * fr) : 0 }; }).filter(function (x) { return x.r >= 2; }).sort(function (a, b) { return b.r - a.r; }).slice(0, 3).forEach(function (x) {
-          vto[x.k] = 1; add('Volumen · hoy', 'vol', x.k + ': ' + nf(x.r, 1) + 'x lo normal a esta hora', '$ ' + nf(x.v / 1e6) + ' M operados hoy, contra $ ' + nf(A[x.k] * fr / 1e6) + ' M que se operan en promedio hasta esta hora (20 ruedas).'); });
+          vto[x.k] = 1; add('Volumen · hoy', 'vol||||' + x.k, x.k + ': ' + nf(x.r, 1) + 'x lo normal a esta hora', '$ ' + nf(x.v / 1e6) + ' M operados hoy, contra $ ' + nf(A[x.k] * fr / 1e6) + ' M que se operan en promedio hasta esta hora (20 ruedas).'); });
       }
     }
     // 7) volumen inusual de la última rueda cerrada: el monto contra la mediana de las 20 ruedas anteriores (3 veces o más)
     var SPK = window.VOLX && window.VOLX.spk; if (SPK && SPK.rows) SPK.rows.filter(function (x) { return !vto[x.k]; }).slice(0, 5).forEach(function (x) {
-      add('Volumen · ' + dmy(SPK.d), 'vol', x.k + ': ' + nf(x.r, 1) + 'x su volumen habitual', '$ ' + nf(x.v / 1e6) + ' M operados en la rueda del ' + dmy(SPK.d) + ', contra $ ' + nf(x.md / 1e6) + ' M de mediana en las 20 ruedas anteriores.'); });
+      add('Volumen · ' + dmy(SPK.d), 'vol||||' + x.k, x.k + ': ' + nf(x.r, 1) + 'x su volumen habitual', '$ ' + nf(x.v / 1e6) + ' M operados en la rueda del ' + dmy(SPK.d) + ', contra $ ' + nf(x.md / 1e6) + ' M de mediana en las 20 ruedas anteriores.'); });
     // el volumen inusual va en su propia tarjeta, a la derecha
     var vel = $('hmVOLb'), vo = out.filter(function (x, i) { return /^Volumen/.test(cats[i]); }).map(function (x) { return x.replace('class="tg">Volumen · ', 'class="tg">'); }); out = out.filter(function (x, i) { return !/^Volumen/.test(cats[i]); }); cats = cats.filter(function (c) { return !/^Volumen/.test(c); });
     if (vel) vel.innerHTML = vo.length ? '<div class="hm-op cl">' + vo.join('') + '</div>' : '<p class="qs">' + (A ? 'Ningún ticker opera fuera de lo habitual.' : 'Cargando el volumen…') + '</p>';
@@ -12330,6 +12349,7 @@ window.USTX = (function () {
     el.innerHTML = '<div class="hm-op' + (OPX ? '' : ' cl') + '">' + (OPX ? out : (function () { var seen = {}, a = [], k = 0; out.forEach(function (x, i) { if (cats[i] === 'Forward') { a.push(x); return; } if (k < 3 && !seen[cats[i]]) { seen[cats[i]] = 1; k++; a.push(x); } }); return a; })()).join('') + '</div>' + (out.length > 3 ? '<button class="hm-more" data-opx="1">' + (OPX ? 'Ver menos ▴' : 'Ver las ' + out.length + ' señales ▾') + '</button>' : ''); // plegada: tres señales de categorías distintas, en una línea cada una
   }
   var OPX = false; home.addEventListener('click', function (e) { if (!e.target.closest('[data-opx]')) return; OPX = !OPX; opps(); });
+  home.addEventListener('click', function (e) { var b = e.target.closest('[data-bell]'); if (!b || !window.ALSIG) return; e.stopPropagation(); b.disabled = true; window.ALSIG.toggle(b.getAttribute('data-bell'), function (err, on) { b.disabled = false; if (err) { b.title = 'No se pudo: ' + err; return; } b.classList.add('pop'); setTimeout(function () { b.classList.remove('pop'); }, 400); }); }, true);
 
   function licit() {
     var C = DATA && DATA.cal; if (!C) { $('hmLICb').innerHTML = '<p class="qs">Abrí la pestaña Licitaciones para ver el cronograma.</p>'; return; }
@@ -12342,7 +12362,7 @@ window.USTX = (function () {
 
   function render() {
     if (!home.classList.contains('active')) return;
-    tiles(); drawRP(); drawUSD(); drawPesos(); movers(); licit(); try { opps(); } catch (e) { console.error('opps', e); }
+    tiles(); drawRP(); drawUSD(); drawPesos(); movers(); licit(); try { opps(); } catch (e) { console.error('opps', e); } if (window.ALSIG) window.ALSIG.paint();
   }
   Promise.all([get('data/dolar.json'), get('data/indices.json'), get('data/closes.json'), get('data/closes_ars.json'), get('data/relativos.json'), fetch('licitaciones.html', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; })]).then(function (R) {
     var cal = null; try { var m = /const CAL=(\[[\s\S]*?\]);/.exec(R[5] || ''); if (m) cal = JSON.parse(m[1]); } catch (e) {}
@@ -12360,7 +12380,7 @@ window.USTX = (function () {
   }
   may(); setInterval(may, 120000);
   setInterval(function () { if (home.classList.contains('active')) tiles(); }, 30000); // MEP y CCL con el precio en vivo
-  setInterval(function () { if (home.classList.contains('active')) try { opps(); } catch (e) { console.error('opps', e); } }, 60000);
+  setInterval(function () { if (home.classList.contains('active')) { try { opps(); } catch (e) { console.error('opps', e); } if (window.ALSIG) window.ALSIG.paint(); } }, 60000);
   var tt = window.toggleTheme; if (typeof tt === 'function') window.toggleTheme = function () { var r = tt.apply(this, arguments); setTimeout(render, 0); return r; };
   ['bmep', 'bccl'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { setTimeout(drawUSD, 50); }); });
   document.addEventListener('rpdata', function () { if (DATA) render(); });

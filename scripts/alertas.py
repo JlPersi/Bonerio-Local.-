@@ -19,6 +19,10 @@ Métricas (columna metrica):
   implicita tasa implícita (TNA %) de ese futuro contra el oficial
   caucion   TNA (%) de la caución en pesos al plazo en días que diga ticker (1 si no dice)
   volumen   nominales operados hoy de una especie
+  volinusual    señales de la tarjeta «Volumen inusual» del Inicio (hoy a esta hora y la última rueda cerrada)
+  oportunidades señales de la tarjeta «Oportunidades que detecta la página»
+Las dos últimas no tienen valor: avisan cada señal nueva y siguen activas. Las señales salen de la página misma (scripts/senales.js, Chrome
+sin pantalla, a lo sumo una vez cada 9 minutos) y lo ya avisado queda en la columna ticker2 de la alerta ({clave de la señal: última fecha vista}).
 MEP, CCL y canje usan el bono de ticker si lo trae (AL30 si no).
 
 Secrets: SUPABASE_SERVICE_KEY (lee las alertas de todos), RESEND_API_KEY, VAPID_PRIVATE_KEY. Sin alguno, ese canal no se usa.
@@ -36,7 +40,9 @@ FROM = "Bonerio Local <hola@boneriolocal.com.ar>"
 SITE = "https://boneriolocal.com.ar"
 NOMBRE = {"precio": "Precio", "var": "Variación del día", "mep": "Dólar MEP", "ccl": "Dólar CCL", "canje": "Canje", "brecha": "Brecha MEP vs. oficial", "ratio": "Ratio", "riesgo": "Riesgo país",
           "oficial": "Dólar oficial", "brechaccl": "Brecha CCL vs. oficial", "tir": "TIR", "tna": "TNA", "paridad": "Paridad", "dur": "Duration", "spread": "Spread de TIR",
-          "futuro": "Futuro", "implicita": "Tasa implícita del futuro", "caucion": "Caución", "volumen": "Volumen"}
+          "futuro": "Futuro", "implicita": "Tasa implícita del futuro", "caucion": "Caución", "volumen": "Volumen",
+          "volinusual": "Volumen inusual", "oportunidades": "Oportunidades que detecta la página"}
+SIG = {"volinusual", "oportunidades"}
 PCT = {"var", "canje", "brecha", "brechaccl", "tir", "tna", "paridad", "implicita", "caucion"}
 CON_TK = {"precio", "var", "ratio", "tir", "tna", "paridad", "dur", "spread", "volumen"}
 
@@ -215,6 +221,128 @@ def push(a, v, subs):
     return ok
 
 
+def senales():
+    """Las señales de las tarjetas del Inicio, leídas de la página (cache de 9 minutos en /tmp)."""
+    import subprocess, time, re
+    cache = "/tmp/bl_senales.json"
+    try:
+        if time.time() - os.path.getmtime(cache) < 540:
+            return json.load(open(cache))
+    except Exception:
+        pass
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1"], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "senales.js"), "http://127.0.0.1:8765/index.html"],
+                           capture_output=True, text=True, timeout=180)
+        if r.returncode != 0:
+            print("senales.js", r.returncode, r.stderr[-400:])
+            return None
+        d = json.loads(r.stdout)
+        if not d.get("listo"):
+            print("senales: la página no terminó de calcular")
+            return None
+        json.dump(d, open(cache, "w"))
+        return d
+    except Exception as e:
+        print("senales", e)
+        return None
+    finally:
+        srv.kill()
+
+
+def clave(m, x):
+    """Qué identifica una señal: sin los números que cambian a cada rato (σ, pb, %), para avisarla una sola vez."""
+    import re
+    if m == "volinusual":
+        tk = x["t"].split(":")[0].strip()
+        hoy = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3))).strftime("%d/%m")
+        return (hoy if x["tag"].strip().lower() == "hoy" else x["tag"].strip()) + ":" + tk
+    return x["tag"].strip() + ":" + re.sub(r"\s+", " ", re.sub(r"\(.*?\)|(?<![A-Za-z0-9])[-+]?\d[\d.,]*\s*%?", "", x["t"])).strip()
+
+
+def aviso_senales(a, nuevas, subs):
+    """Un solo aviso con todas las señales nuevas de esa alerta."""
+    m = a["metrica"]
+    n = len(nuevas)
+    tit = (NOMBRE[m] + ": " + (nuevas[0]["t"] if n == 1 else f"{n} señales nuevas"))
+    lineas = [x["t"] for x in nuevas]
+    sent = False
+    canal = a.get("canal") or "ambos"
+    if canal in ("push", "ambos") and VAPID and subs:
+        try:
+            from pywebpush import webpush, WebPushException
+            msg = json.dumps({"title": tit, "body": " · ".join(lineas[:4]) + (f" (y {n - 4} más)" if n > 4 else ""), "url": "/#home", "tag": "senal-" + m})
+            for s in subs:
+                try:
+                    webpush(subscription_info=s["sub"], data=msg, vapid_private_key=VAPID, vapid_claims={"sub": "mailto:hola@boneriolocal.com.ar"}, ttl=3600)
+                    sent = True
+                except WebPushException as e:
+                    code = getattr(e.response, "status_code", None)
+                    print("push", code)
+                    if code in (404, 410):
+                        try:
+                            sb("push_subs?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), method="DELETE")
+                        except Exception:
+                            pass
+        except Exception as e:
+            print("push", e)
+    if (canal in ("mail", "ambos") or not sent) and RESEND and a.get("email"):
+        import html as H
+        li = "".join(f'<li style="margin:0 0 10px"><b>{H.escape(x["tag"])}</b> · {H.escape(x["t"])}<br><span style="color:#71717a;font-size:13px">{H.escape(x.get("d") or "")}</span></li>' for x in nuevas)
+        body = ('<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18181b">'
+                '<p style="font-size:13px;color:#71717a;margin:0 0 6px">Alerta de Bonerio Local</p>'
+                f'<h2 style="margin:0 0 14px;font-size:20px">{H.escape(NOMBRE[m])}: {"una señal nueva" if n == 1 else f"{n} señales nuevas"}</h2>'
+                f'<ul style="padding-left:18px;font-size:15px">{li}</ul>'
+                f'<p style="margin:22px 0"><a href="{SITE}/#home" style="background:#18181b;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-size:14px">Ver en la página</a></p>'
+                '<p style="font-size:12px;color:#a1a1aa">No son recomendaciones de inversión. La alerta sigue activa: la podés borrar desde la pestaña Alertas o con la campanita de la tarjeta.</p></div>')
+        try:
+            http("https://api.resend.com/emails", {"from": FROM, "to": [a["email"]], "subject": tit, "html": body}, headers={"Authorization": "Bearer " + RESEND})
+            sent = True
+        except Exception as e:
+            print("resend", e)
+    return sent
+
+
+def revisar_senales(AS, SUBS):
+    S = senales()
+    if not S:
+        return 0
+    hoy = dt.date.today().isoformat()
+    n = 0
+    for a in AS:
+        m = a["metrica"]
+        L = S.get("vol" if m == "volinusual" else "opp") or []
+        try:
+            vistas = json.loads(a.get("ticker2") or "{}")
+            if not isinstance(vistas, dict):
+                vistas = {}
+        except Exception:
+            vistas = {}
+        lim = (dt.date.today() - dt.timedelta(days=3)).isoformat()  # una señal que vuelve después de 3 días sin verse se avisa de nuevo
+        nuevas, ks = [], {}
+        for x in L:
+            k = clave(m, x)
+            if k in ks:
+                continue
+            ks[k] = 1
+            if vistas.get(k, "") < lim:
+                nuevas.append(x)
+        for k in ks:
+            vistas[k] = hoy
+        vistas = {k: d for k, d in vistas.items() if d >= (dt.date.today() - dt.timedelta(days=10)).isoformat()}
+        upd = {"ticker2": json.dumps(vistas, ensure_ascii=False, separators=(",", ":"))}
+        if nuevas and aviso_senales(a, nuevas, SUBS.get(a["user_id"])):
+            upd["disparada_en"] = dt.datetime.now(dt.timezone.utc).isoformat()
+            n += 1
+        try:
+            sb("alertas?id=eq." + a["id"], upd, "PATCH")
+        except Exception as e:
+            print("supabase", e)
+    return n
+
+
 def main():
     P, B = None, None
     try:  # la foto de TIR, futuros y caución para la pestaña: va siempre, haya alertas o no
@@ -234,6 +362,8 @@ def main():
     if not AL:
         print("sin alertas activas")
         return
+    AS = [a for a in AL if a.get("metrica") in SIG]
+    AL = [a for a in AL if a.get("metrica") not in SIG]
     P, ofi, rp = P or precios(), MT.oficial() or oficial(), riesgo()
     F, CAU = MT.futuros(), MT.caucion()
     SUBS = {}
@@ -243,7 +373,7 @@ def main():
                 SUBS.setdefault(s["user_id"], []).append(s)
         except Exception as e:
             print("push_subs", e)
-    n = 0
+    n = revisar_senales(AS, SUBS) if AS else 0
     for a in AL:
         v = valor(a, P, ofi, rp, B, F, CAU)
         if v is None or a.get("valor") is None:
