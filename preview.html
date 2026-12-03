@@ -974,6 +974,7 @@ main > h1.hm-h1 { display: flex; align-items: center; gap: 12px }
 #home .hm-t .s { font-size: 12px; color: var(--mu); margin-top: 2px }
 #home .hm-t svg { display: block; width: 100%; height: 34px; margin-top: 6px }
 #home .up { color: var(--ok) } #home .dn { color: var(--bad) } #home .eq { color: var(--mu) }
+#home .hm-gv { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start } #home .hm-gv > .card { margin-bottom: 0 } #home #hmVOL .hm-op .tg { flex-basis: 52px } @media (max-width: 900px) { #home .hm-gv { grid-template-columns: 1fr } }
 #home .hm-g { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px }
 #home .hm-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px }
 #home .card { margin: 0 }
@@ -12071,7 +12072,8 @@ window.USTX = (function () {
   home.innerHTML =
     '<div class="hm-hero"><div><h2>El mercado de hoy</h2><p id="hmSub">Lo más importante de la renta fija argentina en una pantalla. Tocá cualquier tarjeta para ver el detalle.</p></div><button class="icon-btn" id="hmDl" data-html2canvas-ignore="true" title="Descargar el Inicio completo en HD (para compartir)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button></div>' +
     '<div class="hm-k">' + MK('rp', 'Riesgo país', 'curva:rpCard') + MK('mep', 'Dólar MEP · AL30', 'dol') + MK('ccl', 'CCL · acciones', 'dol') + MK('ofi', 'Oficial · A3500', 'dol') + MK('tam', 'TAMAR · TNA', 'pesos') + '</div>' +
-    card('hmOPP', 'Oportunidades que detecta la página', '', 'Señales calculadas con los precios de ahora. Tocá una para ir a su pestaña. No son recomendaciones de inversión.', '<div id="hmOPPb"><p class="qs">Calculando…</p></div>') +
+    '<div class="hm-gv">' + card('hmOPP', 'Oportunidades que detecta la página', '', 'Señales calculadas con los precios de ahora. Tocá una para ir a su pestaña. No son recomendaciones de inversión.', '<div id="hmOPPb"><p class="qs">Calculando…</p></div>') +
+    card('hmVOL', 'Volumen inusual', 'vol', 'Lo operado contra lo habitual de cada ticker. Tocá uno para ir a Volumen.', '<div id="hmVOLb"><p class="qs">Calculando…</p></div>') + '</div>' +
     '<div class="hm-g">' +
       card('hmRP', 'Riesgo país', 'curva:rpCard', '', '<div class="hm-per" id="hmRPp"><button data-n="21">1M</button><button data-n="63">3M</button><button data-n="126" class="on">6M</button><button data-n="252">1A</button></div><div class="hm-ch"><canvas id="hmRPc"></canvas></div>') +
       card('hmUSD', 'Curva Globales y Bonares', 'curva', 'TIR contra duración modificada, al precio de la especie elegida arriba (MEP o cable).', '<div class="hm-ch"><canvas id="hmUSDc"></canvas></div>') +
@@ -12316,14 +12318,17 @@ window.USTX = (function () {
       if (el0 >= 30) {
         Object.keys(q).forEach(function (t) { var o = q[t]; if (!(o && o.v > 0 && o.c > 0)) return; var b = t, f = 1; if (/[DC]$/.test(t) && q[t.slice(0, -1)]) { b = t.slice(0, -1); f = t.slice(-1) === 'D' ? mepA : (cclA || mepA); } tod[b] = (tod[b] || 0) + o.v * o.c / 100 * f; });
         Object.keys(tod).map(function (k) { return { k: k, v: tod[k], r: A[k] >= MIN ? tod[k] / (A[k] * fr) : 0 }; }).filter(function (x) { return x.r >= 2; }).sort(function (a, b) { return b.r - a.r; }).slice(0, 3).forEach(function (x) {
-          vto[x.k] = 1; add('Volumen', 'vol', x.k + ': ' + nf(x.r, 1) + ' veces lo normal', '$ ' + nf(x.v / 1e6) + ' M operados hoy, contra $ ' + nf(A[x.k] * fr / 1e6) + ' M que se operan en promedio hasta esta hora (20 ruedas).'); });
+          vto[x.k] = 1; add('Volumen · hoy', 'vol', x.k + ': ' + nf(x.r, 1) + 'x lo normal a esta hora', '$ ' + nf(x.v / 1e6) + ' M operados hoy, contra $ ' + nf(A[x.k] * fr / 1e6) + ' M que se operan en promedio hasta esta hora (20 ruedas).'); });
       }
     }
     // 7) volumen inusual de la última rueda cerrada: el monto contra la mediana de las 20 ruedas anteriores (3 veces o más)
-    var SPK = window.VOLX && window.VOLX.spk; if (SPK && SPK.rows) SPK.rows.filter(function (x) { return !vto[x.k]; }).slice(0, 4).forEach(function (x) {
-      add('Volumen', 'vol', x.k + ': operó ' + nf(x.r, 1) + ' veces su volumen habitual el ' + dmy(SPK.d), '$ ' + nf(x.v / 1e6) + ' M operados en la rueda del ' + dmy(SPK.d) + ', contra $ ' + nf(x.md / 1e6) + ' M de mediana en las 20 ruedas anteriores.'); });
+    var SPK = window.VOLX && window.VOLX.spk; if (SPK && SPK.rows) SPK.rows.filter(function (x) { return !vto[x.k]; }).slice(0, 5).forEach(function (x) {
+      add('Volumen · ' + dmy(SPK.d), 'vol', x.k + ': ' + nf(x.r, 1) + 'x su volumen habitual', '$ ' + nf(x.v / 1e6) + ' M operados en la rueda del ' + dmy(SPK.d) + ', contra $ ' + nf(x.md / 1e6) + ' M de mediana en las 20 ruedas anteriores.'); });
+    // el volumen inusual va en su propia tarjeta, a la derecha
+    var vel = $('hmVOLb'), vo = out.filter(function (x, i) { return /^Volumen/.test(cats[i]); }).map(function (x) { return x.replace('class="tg">Volumen · ', 'class="tg">'); }); out = out.filter(function (x, i) { return !/^Volumen/.test(cats[i]); }); cats = cats.filter(function (c) { return !/^Volumen/.test(c); });
+    if (vel) vel.innerHTML = vo.length ? '<div class="hm-op cl">' + vo.join('') + '</div>' : '<p class="qs">' + (A ? 'Ningún ticker opera fuera de lo habitual.' : 'Cargando el volumen…') + '</p>';
     if (!out.length) { el.innerHTML = '<p class="qs">Hoy no hay señales fuertes: los bonos están cerca de sus curvas y el dólar, en su rango.</p>'; return; }
-    el.innerHTML = '<div class="hm-op' + (OPX ? '' : ' cl') + '">' + (OPX ? out : (function () { var seen = {}, a = [], k = 0; var v1 = 0; out.forEach(function (x, i) { if (cats[i] === 'Forward' || (cats[i] === 'Volumen' && !v1++)) { a.push(x); return; } if (k < 3 && !seen[cats[i]]) { seen[cats[i]] = 1; k++; a.push(x); } }); return a; })()).join('') + '</div>' + (out.length > 3 ? '<button class="hm-more" data-opx="1">' + (OPX ? 'Ver menos ▴' : 'Ver las ' + out.length + ' señales ▾') + '</button>' : ''); // plegada: tres señales de categorías distintas, en una línea cada una
+    el.innerHTML = '<div class="hm-op' + (OPX ? '' : ' cl') + '">' + (OPX ? out : (function () { var seen = {}, a = [], k = 0; out.forEach(function (x, i) { if (cats[i] === 'Forward') { a.push(x); return; } if (k < 3 && !seen[cats[i]]) { seen[cats[i]] = 1; k++; a.push(x); } }); return a; })()).join('') + '</div>' + (out.length > 3 ? '<button class="hm-more" data-opx="1">' + (OPX ? 'Ver menos ▴' : 'Ver las ' + out.length + ' señales ▾') + '</button>' : ''); // plegada: tres señales de categorías distintas, en una línea cada una
   }
   var OPX = false; home.addEventListener('click', function (e) { if (!e.target.closest('[data-opx]')) return; OPX = !OPX; opps(); });
 
