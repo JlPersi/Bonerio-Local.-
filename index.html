@@ -9366,7 +9366,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   var DL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
   function cardH(id, t, sub, body, dl) {
     return '<div class="card sx" id="' + id + '"><div class="sxh"><div style="min-width:0"><p class="qh">' + t + '</p><p class="qs keep"' + (sub.charAt(0) === '#' ? ' id="' + sub.slice(1) + '">' : '>' + sub) + '</p></div>' +
-      (dl ? '<div class="sxb"><button class="icon-btn" data-html2canvas-ignore="true" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'' + id + '\', \'Bonerio_' + dl + '\')" title="Descargar en HD">' + DL + '</button></div>' : '') + '</div>' + body + '</div>';
+      (dl ? '<div class="sxb"><button class="icon-btn pfCsv" type="button" data-html2canvas-ignore="true" data-id="' + id + '" data-n="' + dl + '" title="Bajar los datos en CSV (tabla para Excel)" style="font-size:11px;font-weight:800;letter-spacing:.3px;width:auto;padding:0 10px">CSV</button><button class="icon-btn" data-html2canvas-ignore="true" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'' + id + '\', \'Bonerio_' + dl + '\')" title="Descargar en HD">' + DL + '</button></div>' : '') + '</div>' + body + '</div>';
   }
   function html() {
     root.innerHTML =
@@ -9431,7 +9431,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       cardH('pfRisk', 'Duración y key rate durations', 'Cuánto cambia el valor del portfolio si sube 1 pb la tasa de cada plazo. La duración modificada de cada bono se reparte entre los nodos de la curva según cuándo paga; la suma de las barras es la duración del portfolio. Cada grupo responde a su propia curva (pesos nominales, CER real, dólares), así que el total mezcla riesgos distintos. TAMAR y duales van con duración efectiva: la TAMAR futura acompaña a la tasa, así que casi no tienen riesgo de tasa; su riesgo es el margen (el chip Riesgo de margen, en tu portfolio).',
         '<div class="pfcv" style="margin-top:14px"><canvas id="pfKrC"></canvas></div><div style="overflow:auto;margin-top:14px"><table class="pft" id="pfKrT"></table></div><div class="pfg"><div style="overflow:auto"><table class="pft" id="pfStress"></table></div><div style="overflow:auto"><table class="pft" id="pfGrpT"></table></div></div>', 'Key_rate_durations') +
       cardH('pfFlow', 'Flujo de fondos proyectado', 'Lo que cobrás cada mes con tus nominales: renta y amortización. CER, TAMAR, duales y dólar linked con las proyecciones del escenario de Curva Pesos. El cambio de moneda usa el MEP de hoy ajustado por la devaluación de ese escenario, así los pesos de 2028 no se pasan a dólares con el MEP de hoy.',
-        '<div class="pfcv" style="height:340px"><canvas id="pfFlC"></canvas></div>' +
+        '<div class="pfcv" style="height:340px"><canvas id="pfFlC"></canvas></div><div class="pfc" id="pfFlD" data-html2canvas-ignore="true" style="margin:12px 0 0;align-items:center;gap:10px"><select id="pfFlM" aria-label="Mes" style="width:auto;min-width:250px"></select><button class="act" id="pfFlGo" type="button">Ver detalle del mes</button></div>' +
         '<div id="pfPayW" style="margin-top:22px"><p class="qh" style="font-size:17px;margin:0 0 4px">Calce con tus pagos</p><p class="pfnote" style="margin:0 0 12px">Cargá lo que tenés que pagar (sueldos, aguinaldo, impuestos, proveedores, alquiler) y la caja que tenés hoy: ves mes a mes si los cobros de la cartera alcanzan y desde cuándo te falta plata. La línea del gráfico son tus pagos.</p>' +
         '<div class="pfc"><label>Caja de hoy<input id="pfCash" inputmode="decimal" placeholder="0" style="width:150px"></label><label>Moneda de la caja<select id="pfCashC"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label><button class="act" id="pfPayAdd" data-html2canvas-ignore="true">+ Agregar pago</button></div>' +
         '<div style="overflow:auto;margin-top:10px"><table class="pft" id="pfPayT"></table></div><div class="pfchips" id="pfCalC" style="margin-top:14px"></div><div style="overflow:auto;margin-top:12px"><table class="pft" id="pfCalT"></table></div></div>', 'Flujo_portfolio') +
@@ -9579,6 +9579,9 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       if (i.id === 'pfCash') { var v = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')); PY.cash = v > 0 ? v : 0; } else if (i.id === 'pfCashC') PY.cc = i.value;
       else { var q = PY.L[+i.getAttribute('data-i')], f = i.getAttribute('data-f'); if (!q) return; if (f === 'm') { var m = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')); q.m = m > 0 ? m : 0; } else q[f] = i.value; }
       savePay(); render(); });
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('#pfFlGo')) { var sk = document.getElementById('pfFlM').value; if (LFL && sk) flowMonth(sk, LFL.lab[LFL.ks.indexOf(sk)], LFL.DT[sk]); return; }
+      var cb = e.target.closest('.pfCsv'); if (cb) { csvCard(cb.getAttribute('data-id'), cb.getAttribute('data-n')); return; } });
     root.addEventListener('click', function (e) { if (e.target.closest('#pfPayAdd')) { var PY = payOf(); PY.L.push({ n: '', m: 0, c: 'ARS', f: 'm', d0: bxDayStr(bxToday()).slice(0, 7) }); savePay(); render(); setTimeout(function () { var x = document.querySelectorAll('#pfPayT input[data-f="n"]'); if (x.length) x[x.length - 1].focus(); }, 50); return; }
       var b = e.target.closest('.pfpyX'); if (b) { payOf().L.splice(+b.getAttribute('data-i'), 1); savePay(); render(); } });
     root.addEventListener('change', function (e) { var i = e.target.closest('.pfpd,.pfpp'); if (!i) return; var k = i.getAttribute('data-k'), C = costOf(), o = C[k] || (C[k] = {}); if (i.classList.contains('pfpd')) { if (i.value) o.d = i.value; else delete o.d; } else { var v = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')); if (v > 0) o.px = v; else delete o.px; } if (!o.d && !o.px) delete C[k]; saveCost(); render(); });
@@ -10596,7 +10599,10 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
         var t = bxDayNum(k + '-15'), f = ST.ccy === 'USD' ? (q.c === 'USD' ? 1 : 1 / (mep * dv(t))) : (q.c === 'USD' ? mep * dv(t) : 1); if (isFinite(f) && f > 0) pyM[k] = (pyM[k] || 0) + q.m * f; }); }); }
     ks.forEach(function (k) { M[k] = M[k] || {}; });
     var lab = ks.map(function (k) { return new Date(k + '-15T00:00:00Z').toLocaleDateString('es-AR', { month: 'short', year: '2-digit', timeZone: 'UTC' }); });
-    LFL = { ks: ks, lab: lab, M: M, py: pyM }; try { calce(ks, lab, M, pyM, mep); } catch (e) { console.error('port calce', e); }
+    LFL = { ks: ks, lab: lab, M: M, py: pyM, DT: DT, G: G };
+    var fsel = document.getElementById('pfFlM'), fv = fsel ? fsel.value : '', fk = ks.filter(function (k) { return DT[k]; }), fw = document.getElementById('pfFlD');
+    if (fsel) { fsel.innerHTML = fk.map(function (k) { var tt = DT[k].reduce(function (a, q) { return a + q.v; }, 0); return '<option value="' + k + '">' + new Date(k + '-15T00:00:00Z').toLocaleDateString('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' · ' + money(tt) + '</option>'; }).join(''); if (fk.indexOf(fv) >= 0) fsel.value = fv; }
+    if (fw) fw.style.display = fk.length ? '' : 'none'; try { calce(ks, lab, M, pyM, mep); } catch (e) { console.error('port calce', e); }
     var DSF = G.map(function (g) { return { label: GN[g], data: ks.map(function (k) { return M[k][g] || 0; }), backgroundColor: GC[g], borderRadius: 2, maxBarThickness: 36, order: 2 }; }); if (Object.keys(pyM).length) DSF.push({ type: 'line', label: 'Tus pagos', data: ks.map(function (k) { return pyM[k] || 0; }), borderColor: css('--bad'), backgroundColor: css('--bad'), borderWidth: 2, pointRadius: 2, stepped: 'middle', stack: 'py', order: 1 });
     CH.pfFlC = new Chart(cv, { type: 'bar', data: { labels: lab, datasets: DSF },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tx, usePointStyle: true } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + money(c.raw); }, footer: function (it) { return it.length && DT[ks[it[0].dataIndex]] ? 'Tocá para ver el detalle del mes' : ''; } } } },
@@ -10605,6 +10611,39 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
         scales: { x: { stacked: true, ticks: { color: tx, maxRotation: 0, autoSkip: true }, grid: { display: false } }, y: { stacked: true, ticks: { color: tx, callback: function (v) { return money(v); } }, grid: { color: bd }, title: { display: true, text: ST.ccy === 'USD' ? 'Dólares' : 'Pesos', color: mu } } } } });
   }
   var LFL = null;
+  function csvCard(id, name) { // los datos de la tarjeta en CSV: ; como separador y coma decimal, para que Excel en castellano lo abra en columnas
+    var card = document.getElementById(id); if (!card) return; var B = [];
+    var num = function (n) { return isFinite(n) ? String(Math.round(n * 100) / 100).replace('.', ',') : ''; };
+    var txt = function (td) { var c = td.cloneNode(true); c.querySelectorAll('button,script,style').forEach(function (b) { b.remove(); }); c.querySelectorAll('br').forEach(function (b) { b.replaceWith(' '); });
+      var f = td.querySelector('input,select'); if (f && !c.textContent.trim()) return f.tagName === 'SELECT' ? (f.options[f.selectedIndex] ? f.options[f.selectedIndex].text : '') : f.value;
+      return c.textContent.replace(/\s*[▲▼]\s*$/, '').replace(/\s*\?$/, '').replace(/\s+/g, ' ').trim(); };
+    var cell = function (t) { var s = String(t).replace(/−/g, '-').replace(/\u00a0/g, ' ').trim(), b = s.replace(/^([+-]?)\s*(US\$|\$)\s*/, '$1').replace(/^([+-])\s+/, '$1').replace(/\s*pb$/, '');
+      if (/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?%?$/.test(b) || /^[+-]?\d+(,\d+)?%?$/.test(b)) return b.replace(/\./g, ''); return s; };
+    if (id === 'pfFlow' && LFL) { // el flujo: un renglón por mes, con el mes y el año en columnas
+      var mn = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], hp = Object.keys(LFL.py).length;
+      var R = [['Año', 'Mes', 'Mes nro'].concat(LFL.G.map(function (g) { return GN[g]; }), ['Total cobros'], hp ? ['Tus pagos', 'Diferencia'] : [])];
+      LFL.ks.forEach(function (k) { var m = LFL.M[k] || {}, t = LFL.G.reduce(function (a, g) { return a + (m[g] || 0); }, 0), p = LFL.py[k] || 0;
+        R.push([k.slice(0, 4), mn[+k.slice(5, 7) - 1], String(+k.slice(5, 7))].concat(LFL.G.map(function (g) { return num(m[g] || 0); }), [num(t)], hp ? [num(p), num(t - p)] : [])); });
+      B.push(['Flujo de fondos proyectado (' + (ST.ccy === 'USD' ? 'dólares' : 'pesos') + ')', R]);
+      var D = [['Fecha', 'Bono', 'Grupo', 'Nominales', 'Moneda del cobro', 'Cobro en su moneda', ST.ccy === 'USD' ? 'En dólares' : 'En pesos']];
+      LFL.ks.forEach(function (k) { (LFL.DT[k] || []).slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (q) { D.push([bxDayStr(q.t).split('-').reverse().join('/'), q.x.k, q.x.tipo || GN[q.x.grp] || '', num(q.x.n), q.x.fccy === 'USD' ? 'USD' : 'ARS', num(q.a), num(q.v)]); }); });
+      if (D.length > 1) B.push(['Detalle de cada pago', D]);
+    } else card.querySelectorAll('canvas').forEach(function (cv) { var ch = typeof Chart !== 'undefined' && Chart.getChart ? Chart.getChart(cv) : null; if (!ch || !cv.offsetParent) return;
+      var ds = ch.data.datasets || [], lb = ch.data.labels || [], R = [];
+      if (lb.length && ds.every(function (d) { return (d.data || []).every(function (v) { return v == null || typeof v !== 'object'; }); })) { R.push([''].concat(ds.map(function (d) { return d.label || ''; }))); lb.forEach(function (l, i) { R.push([typeof l === 'number' ? num(l) : [].concat(l).join(' ')].concat(ds.map(function (d) { var v = d.data[i]; return v == null ? '' : num(+v); }))); }); }
+      else { R.push(['Serie', 'Bono', 'X', 'Y']); ds.forEach(function (d) { (d.data || []).forEach(function (q) { if (q && typeof q === 'object') R.push([d.label || '', q.bono || q.k || '', num(+q.x), num(+q.y)]); }); }); }
+      if (R.length > 1) B.push(['Gráfico', R]); });
+    card.querySelectorAll('table').forEach(function (tb) { if (!tb.offsetParent) return; var R = [];
+      tb.querySelectorAll('tr').forEach(function (tr) { var r = []; tr.querySelectorAll('th,td').forEach(function (td) { r.push(cell(txt(td))); for (var i = 1; i < (td.colSpan || 1); i++) r.push(''); }); if (r.some(function (x) { return x !== ''; })) R.push(r); });
+      if (R.length < 2) return; var s = tb.closest('.ldS'), h = s && s.querySelector('.ldH b'), pq = null, el = tb.parentElement;
+      while (el && el !== card && !pq) { var pv = el.previousElementSibling; while (pv && !pq) { if (pv.matches && pv.matches('p.qh')) pq = pv; else { var qq = pv.querySelector && pv.querySelector('p.qh'); if (qq && pv !== card.querySelector('.sxh')) pq = qq; } pv = pv.previousElementSibling; } el = el.parentElement; }
+      B.push([(h ? h.textContent : pq ? pq.textContent : card.querySelector('.qh').textContent).trim(), R]); });
+    if (!B.length) { ask('CSV', 'Todavía no hay datos para bajar en esta tarjeta.', null, 'Entendido', function () {}); return; }
+    var q = function (v) { v = String(v == null ? '' : v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var out = B.map(function (b, i) { return (B.length > 1 ? q(b[0]) + '\r\n' : '') + b[1].map(function (r) { return r.map(q).join(';'); }).join('\r\n'); }).join('\r\n\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out + '\r\n'], { type: 'text/csv;charset=utf-8' })); a.download = 'Bonerio_' + name + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
   var RSEC = [['res', 'Resumen', 'valor, duración, DV01, plazo y mayor exposición'], ['comp', 'Composición', 'peso de cada grupo, en tabla'], ['pie', 'Composición en torta', 'gráfico de torta por grupo'], ['dist', 'Distribución del portfolio', 'gráfico de torta con el peso de cada bono'], ['ten', 'Tenencia', 'cada bono con nominales, precio, valor, TIR y vencimiento'], ['rend', 'Rendimiento acumulado', 'resultado y comparación con plazo fijo, caución, CER y MEP'], ['fl', 'Cobros de los próximos 12 meses', 'por mes y grupo'], ['cal', 'Calce con tus pagos', 'cobros contra pagos y caja acumulada'], ['emi', 'Riesgo emisor y liquidez', 'peso de cada emisor y ruedas para salir de cada bono'], ['sim', 'Simulación de operaciones', 'las compras y ventas del Simulador: hoy contra simulado'], ['str', 'Stress histórico', 'el episodio elegido y la matriz dólar × tasas'], ['be', 'Breakevens', 'inflación, TAMAR, devaluación y MEP de equilibrio de cada bono'], ['var', 'Value at Risk', 'VaR, expected shortfall y aporte de cada bono al riesgo'], ['led', 'Conciliación del mes', 'del Libro de operaciones: conciliación, resultado por especie y rendimiento']];
   function report() { // primero se elige qué secciones van; se recuerda la última elección
     var P = LASTP; if (!P || !P.H.length) { ask('Informe', 'Cargá nominales en tu portfolio para armar el informe.', null, 'Entendido', function () {}); return; }
