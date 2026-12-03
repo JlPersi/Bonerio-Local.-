@@ -9652,8 +9652,10 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var byG = {}; H.forEach(function (x) { byG[x.grp] = (byG[x.grp] || 0) + x.val; });
     var top = ORDER.filter(function (g) { return byG[g]; }).sort(function (a, b) { return byG[b] - byG[a]; })[0];
     var hhi = H.reduce(function (a, x) { var w = x.val / tot; return a + w * w; }, 0);
+    var TC = null; try { TC = tirCons(H, mep); } catch (e) { console.error('port tir consolidada', e); }
     document.getElementById('pfChips').innerHTML =
       chip('Valor de mercado', money(tot), H.length + (sb ? (H.length === 1 ? ' posición · ' : ' posiciones · ') : ' bonos · ') + (ST.ccy === 'USD' ? 'en dólares MEP' : 'en pesos')) +
+      (TC && TC.all != null ? '<div class="pfchip" title="' + esc(TC.tip) + '"><small>TIR consolidada</small><b>' + pc(TC.all, 2) + '</b><span>' + esc(TC.sub) + '</span></div>' : '') +
       chip('Duración modificada', Hb.length ? fm(md, 2) : '—', 'años, ponderada por valor' + sb) +
       chip('DV01', money(dv01), 'pierde esto si todas las curvas suben 1 pb a la vez') +
       chip('Convexidad', Hb.length ? fm(cv, 2) : '—', 'ponderada por valor' + sb + ' · suma ½ × C × Δy² al precio') +
@@ -9661,6 +9663,24 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       chip('Plazo promedio', (Hb.length ? fm(pz, 0) + ' días' : '—'), 'al vencimiento, ponderado' + sb) +
       chip('Mayor exposición', GN[top], pc(byG[top] / tot, 1) + ' del portfolio · ' + fm(1 / hhi, 1) + (sb ? ' posiciones efectivas' : ' bonos efectivos'));
     return { H: H, tot: tot, md: md, cv: cv, byG: byG };
+  }
+  function tirCons(H, mep) { // TIR de los flujos de toda la cartera: −valuación hoy y cada cobro en su fecha, ACT/365; por sub-cartera homogénea y todo junto con las proyecciones de Curva Pesos
+    var B = H.filter(function (x) { return !x.eq && x.n > 0 && x.val > 0 && x.fl && x.fl.length; }); if (!B.length || !(mep > 0)) return null;
+    var t0 = B.reduce(function (a, x) { return Math.min(a, x.s || a); }, B[0].s || bxToday()), usdV = ST.ccy === 'USD';
+    var g0 = SCN && X.fxAt ? X.fxAt(t0, SCN) : NaN, dv = function (t) { var g = SCN && X.fxAt ? X.fxAt(t, SCN) / g0 : NaN; return isFinite(g) && g > 0 ? g : 1; };
+    var cer = function (t) { try { var v = X.ixProj('CER', t).v; return v > 0 ? v : NaN; } catch (e) { return NaN; } }, c0 = cer(t0);
+    var S = { usd: { v: 0, cf: {} }, ars: { v: 0, cf: {} }, cer: { v: 0, cf: {} }, all: { v: 0, cf: {} } }, add = function (o, t, a) { if (isFinite(a)) o.cf[t] = (o.cf[t] || 0) + a; };
+    B.forEach(function (x) { var usd = x.fccy === 'USD', vA = usdV ? x.val * mep : x.val, sub = usd ? 'usd' : x.grp === 'cer' ? 'cer' : 'ars';
+      S[sub].v += usd ? vA / mep : vA; S.all.v += usdV ? vA / mep : vA;
+      x.fl.forEach(function (c) { if (c[0] <= x.s) return; var a = x.n * c[1] / 100, t = c[0];
+        add(S[sub], t, sub === 'cer' ? (c0 > 0 ? a * c0 / cer(t) : NaN) : a);
+        add(S.all, t, usdV ? (usd ? a : a / (mep * dv(t))) : (usd ? a * mep * dv(t) : a)); }); });
+    var irr = function (o) { if (!(o.v > 0)) return null; var cf = [[t0, -o.v]].concat(Object.keys(o.cf).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return [t, o.cf[t]]; })); return cf.length > 1 ? xirr(cf) : null; };
+    var R = { usd: irr(S.usd), ars: irr(S.ars), cer: S.cer.v > 0 && c0 > 0 ? irr(S.cer) : null, all: irr(S.all) }, tot = S.all.v || 1, wt = function (k) { return usdV ? S[k].v * (k === 'usd' ? 1 : 1 / mep) : S[k].v * (k === 'usd' ? mep : 1); };
+    var P = [['usd', 'en dólares'], ['ars', 'pesos'], ['cer', 'CER real']].filter(function (k) { return S[k[0]].v > 0; });
+    R.sub = (usdV ? 'en dólares MEP' : 'en pesos') + (P.length > 1 ? ' · ' + P.map(function (k) { return k[1] + ' ' + (R[k[0]] == null ? '—' : pc(R[k[0]], 2)) + ' (' + pc(wt(k[0]) / tot, 0) + ')'; }).join(' · ') : '');
+    R.tip = 'TIR que iguala la valuación de hoy (precio sucio × nominales, en negativo) con todos los cobros de renta y amortización de la cartera, sumados por fecha y descontados por días exactos (ACT/365). Las sub-carteras no mezclan monedas: en dólares, en pesos (tasa fija, TAMAR, duales y dólar linked proyectados) y CER en términos reales (flujos deflactados por el CER proyectado). La consolidada pasa todo a ' + (usdV ? 'dólares MEP' : 'pesos') + ' con el MEP de hoy ajustado por la devaluación del escenario de Curva Pesos. No incluye acciones, CEDEARs, FCI ni lo que no cotiza.';
+    return R;
   }
   function shade(hex, f) { // f > 0 aclara hacia blanco, f < 0 oscurece hacia negro
     var n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f)); });
