@@ -9585,6 +9585,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       else { var q = PY.L[+i.getAttribute('data-i')], f = i.getAttribute('data-f'); if (!q) return; if (f === 'm') { var m = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')); q.m = m > 0 ? m : 0; } else q[f] = i.value; }
       savePay(); render(); });
     root.addEventListener('click', function (e) {
+      if (e.target.closest('#pfTirC')) { tirPop(); return; }
       if (e.target.closest('#pfFdX')) { document.getElementById('pfFd0').value = ''; document.getElementById('pfFd1').value = ''; fdRender(); return; }
       if (e.target.closest('#pfFdCsv')) { fdCsv(); return; }
       if (e.target.closest('#pfFdImg')) { fdImg(); return; }
@@ -9652,10 +9653,10 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var byG = {}; H.forEach(function (x) { byG[x.grp] = (byG[x.grp] || 0) + x.val; });
     var top = ORDER.filter(function (g) { return byG[g]; }).sort(function (a, b) { return byG[b] - byG[a]; })[0];
     var hhi = H.reduce(function (a, x) { var w = x.val / tot; return a + w * w; }, 0);
-    var TC = null; try { TC = tirCons(H, mep); } catch (e) { console.error('port tir consolidada', e); }
+    var TC = null; try { TC = LTC = tirCons(H, mep); } catch (e) { console.error('port tir consolidada', e); }
     document.getElementById('pfChips').innerHTML =
       chip('Valor de mercado', money(tot), H.length + (sb ? (H.length === 1 ? ' posición · ' : ' posiciones · ') : ' bonos · ') + (ST.ccy === 'USD' ? 'en dólares MEP' : 'en pesos')) +
-      (TC && TC.all != null ? '<div class="pfchip" title="' + esc(TC.tip) + '"><small>TIR consolidada</small><b>' + pc(TC.all, 2) + '</b><span>' + esc(TC.sub) + '</span></div>' : '') +
+      (TC && TC.all != null ? '<div class="pfchip" id="pfTirC" role="button" tabindex="0" title="Tocá para ver el desglose: metodología, cada pata y el flujo unificado" style="cursor:pointer"><small>TIR consolidada ⓘ</small><b>' + pc(TC.all, 2) + '</b><span>' + esc(TC.sub) + '</span><span style="color:var(--ac);font-weight:600">Ver desglose →</span></div>' : '') +
       chip('Duración modificada', Hb.length ? fm(md, 2) : '—', 'años, ponderada por valor' + sb) +
       chip('DV01', money(dv01), 'pierde esto si todas las curvas suben 1 pb a la vez') +
       chip('Convexidad', Hb.length ? fm(cv, 2) : '—', 'ponderada por valor' + sb + ' · suma ½ × C × Δy² al precio') +
@@ -9669,18 +9670,50 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var t0 = B.reduce(function (a, x) { return Math.min(a, x.s || a); }, B[0].s || bxToday()), usdV = ST.ccy === 'USD';
     var g0 = SCN && X.fxAt ? X.fxAt(t0, SCN) : NaN, dv = function (t) { var g = SCN && X.fxAt ? X.fxAt(t, SCN) / g0 : NaN; return isFinite(g) && g > 0 ? g : 1; };
     var cer = function (t) { try { var v = X.ixProj('CER', t).v; return v > 0 ? v : NaN; } catch (e) { return NaN; } }, c0 = cer(t0);
-    var S = { usd: { v: 0, cf: {} }, ars: { v: 0, cf: {} }, cer: { v: 0, cf: {} }, all: { v: 0, cf: {} } }, add = function (o, t, a) { if (isFinite(a)) o.cf[t] = (o.cf[t] || 0) + a; };
+    var S = { usd: { v: 0, cf: {}, b: [] }, ars: { v: 0, cf: {}, b: [] }, cer: { v: 0, cf: {}, b: [] }, all: { v: 0, cf: {}, b: [] } }, add = function (o, t, a) { if (isFinite(a)) o.cf[t] = (o.cf[t] || 0) + a; };
     B.forEach(function (x) { var usd = x.fccy === 'USD', vA = usdV ? x.val * mep : x.val, sub = usd ? 'usd' : x.grp === 'cer' ? 'cer' : 'ars';
-      S[sub].v += usd ? vA / mep : vA; S.all.v += usdV ? vA / mep : vA;
-      x.fl.forEach(function (c) { if (c[0] <= x.s) return; var a = x.n * c[1] / 100, t = c[0];
+      S[sub].v += usd ? vA / mep : vA; S.all.v += usdV ? vA / mep : vA; var bb = { x: x, sub: sub, v: usd ? vA / mep : vA, n: 0, sum: 0 }; S[sub].b.push(bb);
+      x.fl.forEach(function (c) { if (c[0] <= x.s) return; var a = x.n * c[1] / 100, t = c[0]; bb.n++; bb.sum += a;
         add(S[sub], t, sub === 'cer' ? (c0 > 0 ? a * c0 / cer(t) : NaN) : a);
         add(S.all, t, usdV ? (usd ? a : a / (mep * dv(t))) : (usd ? a * mep * dv(t) : a)); }); });
     var irr = function (o) { if (!(o.v > 0)) return null; var cf = [[t0, -o.v]].concat(Object.keys(o.cf).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return [t, o.cf[t]]; })); return cf.length > 1 ? xirr(cf) : null; };
     var R = { usd: irr(S.usd), ars: irr(S.ars), cer: S.cer.v > 0 && c0 > 0 ? irr(S.cer) : null, all: irr(S.all) }, tot = S.all.v || 1, wt = function (k) { return usdV ? S[k].v * (k === 'usd' ? 1 : 1 / mep) : S[k].v * (k === 'usd' ? mep : 1); };
     var P = [['usd', 'en dólares'], ['ars', 'pesos'], ['cer', 'CER real']].filter(function (k) { return S[k[0]].v > 0; });
     R.sub = (usdV ? 'en dólares MEP' : 'en pesos') + (P.length > 1 ? ' · ' + P.map(function (k) { return k[1] + ' ' + (R[k[0]] == null ? '—' : pc(R[k[0]], 2)) + ' (' + pc(wt(k[0]) / tot, 0) + ')'; }).join(' · ') : '');
+    var dur = function (o, r) { if (r == null || !(o.v > 0)) return null; var d = 0; Object.keys(o.cf).forEach(function (t) { var y = (t - t0) / 365; d += y * o.cf[t] / Math.pow(1 + r, y); }); return d / o.v; };
+    R.S = S; R.t0 = t0; R.usdV = usdV; R.mep = mep; R.dv = dv; R.wt = wt; R.tot = tot; R.dur = { usd: dur(S.usd, R.usd), ars: dur(S.ars, R.ars), cer: dur(S.cer, R.cer), all: dur(S.all, R.all) };
     R.tip = 'TIR que iguala la valuación de hoy (precio sucio × nominales, en negativo) con todos los cobros de renta y amortización de la cartera, sumados por fecha y descontados por días exactos (ACT/365). Las sub-carteras no mezclan monedas: en dólares, en pesos (tasa fija, TAMAR, duales y dólar linked proyectados) y CER en términos reales (flujos deflactados por el CER proyectado). La consolidada pasa todo a ' + (usdV ? 'dólares MEP' : 'pesos') + ' con el MEP de hoy ajustado por la devaluación del escenario de Curva Pesos. No incluye acciones, CEDEARs, FCI ni lo que no cotiza.';
     return R;
+  }
+  var LTC = null;
+  function tirPop() { // el desglose de la TIR consolidada: método, patas, bonos y flujo unificado
+    var T = LTC; if (!T || T.all == null) return; var S = T.S, u = T.usdV, cn = u ? 'dólares MEP' : 'pesos';
+    var mU = function (v) { return 'US$ ' + fm(v, 0); }, mA = function (v) { return '$ ' + fm(v, 0); }, mL = function (k) { return k === 'usd' ? mU : k === 'all' ? (u ? mU : mA) : mA; };
+    var dd = function (t) { return bxDayStr(+t).split('-').reverse().join('/'); };
+    var LG = [['usd', 'En dólares', 'dólares', 'Hard dollar, bonos y ONs que pagan en dólares. Valuación pasada a dólares con el MEP de hoy.'], ['ars', 'Pesos nominales', 'pesos', 'Tasa fija, TAMAR, duales y dólar linked: sus cobros en pesos con la proyección del escenario de Curva Pesos.'], ['cer', 'CER real', 'pesos de hoy', 'Bonos CER: cada cobro se divide por el CER proyectado a esa fecha (relativo al de hoy), así la tasa sale en términos reales.']].filter(function (k) { return S[k[0]].v > 0; });
+    var sumCf = function (o) { return Object.keys(o.cf).reduce(function (a, t) { return a + o.cf[t]; }, 0); }, nCf = function (o) { return Object.keys(o.cf).length; };
+    var last = function (o) { var k = Object.keys(o.cf).map(Number); return k.length ? Math.max.apply(null, k) : null; };
+    var th = 'style="text-align:left"', note = function (t) { return '<p class="pfnote" style="margin:6px 0 0">' + t + '</p>'; }, h3 = function (t) { return '<p class="qh" style="font-size:16px;margin:22px 0 8px">' + t + '</p>'; };
+    var ch = chip('TIR consolidada', pc(T.all, 2), 'en ' + cn + ' · TEA, ACT/365') + chip('Valuación hoy (V₀)', mL('all')(S.all.v), 'precio sucio × nominales') + chip('Cobros futuros', mL('all')(sumCf(S.all)), nCf(S.all) + ' fechas de pago · hasta ' + (last(S.all) ? dd(last(S.all)) : '—')) + chip('Duración (Macaulay)', T.dur.all != null ? fm(T.dur.all, 2) + ' años' : '—', 'de los flujos consolidados, a la TIR consolidada');
+    var met = '<ol style="margin:0;padding-left:20px;line-height:1.6;font-size:13.5px;color:var(--tx)">' +
+      '<li><b>Inversión inicial (t = 0, ' + dd(T.t0) + ').</b> Se suma la valuación a mercado de cada bono: precio sucio × nominales. Entra con signo negativo (−V₀).</li>' +
+      '<li><b>Flujos unificados.</b> Cada cobro futuro de renta y amortización según tu tenencia, ordenado por fecha exacta. Si dos bonos pagan el mismo día, se suman.</li>' +
+      '<li><b>La tasa.</b> Se busca la TIR que cumple <span style="font-family:ui-monospace,monospace;white-space:nowrap">V₀ = Σ CFᵢ / (1 + TIR)^(dᵢ / 365)</span>, con dᵢ los días corridos desde hoy (ACT/365).</li>' +
+      '<li><b>Moneda homogénea.</b> No se mezclan unidades: hay una TIR por pata (dólares, pesos nominales y CER real). La consolidada pasa todos los flujos a ' + cn + ' con el MEP de hoy ajustado por la devaluación proyectada del escenario de Curva Pesos para cada fecha.</li></ol>' +
+      note('La TIR consolidada no es el promedio de las TIR ponderado por valor: pesa más el bono que más plata aporta durante más tiempo (se parece a ponderar por valor × duración). Quedan afuera acciones, CEDEARs, FCI y lo que no cotiza, porque no tienen flujos.');
+    var pt = '<thead><tr><th ' + th + '>Pata</th><th ' + th + '>Se calcula en</th><th>V₀</th><th>Peso</th><th>Bonos</th><th>Fechas de cobro</th><th>Suma de cobros</th><th>Duración</th><th>TIR</th></tr></thead><tbody>' +
+      LG.map(function (k) { var o = S[k[0]]; return '<tr><td class="l"><b>' + k[1] + '</b><br><small style="color:var(--mu);white-space:normal;display:block;max-width:300px">' + k[3] + '</small></td><td class="l">' + k[2] + '</td><td>' + mL(k[0])(o.v) + '</td><td>' + pc(T.wt(k[0]) / T.tot, 1) + '</td><td>' + o.b.length + '</td><td>' + nCf(o) + '</td><td>' + mL(k[0])(sumCf(o)) + '</td><td>' + (T.dur[k[0]] != null ? fm(T.dur[k[0]], 2) : '—') + '</td><td><b>' + (T[k[0]] == null ? '—' : pc(T[k[0]], 2)) + '</b></td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td class="l">Consolidada</td><td class="l">' + cn + '</td><td>' + mL('all')(S.all.v) + '</td><td>100%</td><td>' + LG.reduce(function (a, k) { return a + S[k[0]].b.length; }, 0) + '</td><td>' + nCf(S.all) + '</td><td>' + mL('all')(sumCf(S.all)) + '</td><td>' + (T.dur.all != null ? fm(T.dur.all, 2) : '—') + '</td><td>' + pc(T.all, 2) + '</td></tr></tfoot>';
+    var bt = '<thead><tr><th ' + th + '>Bono</th><th ' + th + '>Pata</th><th>Nominales</th><th>Valuación</th><th>Peso en la pata</th><th>Cobros</th><th>Suma de cobros</th><th>TIR del bono</th></tr></thead><tbody>' +
+      LG.map(function (k) { var o = S[k[0]]; return o.b.slice().sort(function (a, b) { return b.v - a.v; }).map(function (b) { var x = b.x; return '<tr><td class="k">' + esc(x.k) + '</td><td class="l"><i class="pfdot" style="background:' + GC[x.grp] + '"></i>' + k[1] + '</td><td>' + fm(x.n, 0) + '</td><td>' + (k[0] === 'usd' ? mU : mA)(b.v) + '</td><td>' + pc(b.v / o.v, 1) + '</td><td>' + b.n + '</td><td>' + (x.fccy === 'USD' ? mU : mA)(b.sum) + '</td><td>' + (x.tir == null ? '—' : pc(x.tir, 2)) + (x.grp === 'cer' ? ' <small style="color:var(--mu)">real</small>' : '') + '</td></tr>'; }).join(''); }).join('') + '</tbody>';
+    var ts = Object.keys(S.all.cf).map(Number).sort(function (a, b) { return a - b; }), pv = 0;
+    var ft = '<thead><tr><th ' + th + '>Fecha</th><th>Días</th>' + LG.map(function (k) { return '<th>' + k[1] + '</th>'; }).join('') + '<th>Consolidado (' + cn + ')</th><th>Factor de descuento</th><th>Valor actual</th></tr></thead><tbody>' +
+      '<tr><td class="l">' + dd(T.t0) + '</td><td>0</td>' + LG.map(function (k) { return '<td>−' + mL(k[0])(S[k[0]].v) + '</td>'; }).join('') + '<td>−' + mL('all')(S.all.v) + '</td><td>1,0000</td><td>−' + mL('all')(S.all.v) + '</td></tr>' +
+      ts.map(function (t) { var d = t - T.t0, f = 1 / Math.pow(1 + T.all, d / 365), v = S.all.cf[t] * f; pv += v; return '<tr><td class="l">' + dd(t) + '</td><td>' + fm(d, 0) + '</td>' + LG.map(function (k) { var c = S[k[0]].cf[t]; return '<td>' + (c ? mL(k[0])(c) : '—') + '</td>'; }).join('') + '<td>' + mL('all')(S.all.cf[t]) + '</td><td>' + fm(f, 4) + '</td><td>' + mL('all')(v) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td class="l" colspan="' + (2 + LG.length) + '">Suma de los valores actuales a ' + pc(T.all, 2) + ' (tiene que dar V₀)</td><td>' + mL('all')(sumCf(S.all)) + '</td><td></td><td>' + mL('all')(pv) + '</td></tr></tfoot>';
+    popup('TIR consolidada · ' + pc(T.all, 2) + ' en ' + cn, '<div class="pfchips">' + ch + '</div>' + h3('Cómo se calcula') + met + h3('Las patas') + '<div style="overflow:auto"><table class="pft">' + pt + '</table></div>' + note('Cada pata tiene su propia TIR en su unidad. Los montos de la pata CER están en pesos de hoy (deflactados).') +
+      h3('Los bonos') + '<div style="overflow:auto"><table class="pft">' + bt + '</table></div>' + h3('El flujo unificado') + '<div style="overflow:auto"><table class="pft">' + ft + '</table></div>' + note('Las columnas de cada pata están en su unidad (dólares, pesos y pesos de hoy). La consolidada pasa todo a ' + cn + '; descontada a la TIR, la suma da la valuación de hoy.'),
+      'width:min(1100px,96%);height:auto', function () { return []; }, 'pfTirC', 'TIR_consolidada');
   }
   function shade(hex, f) { // f > 0 aclara hacia blanco, f < 0 oscurece hacia negro
     var n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f)); });
