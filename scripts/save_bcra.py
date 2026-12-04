@@ -91,6 +91,27 @@ except Exception as e:
 if not CAT:
     print("catálogo vacío")
     sys.exit(0)
+# solo las series que sirven, agrupadas por tema (el catálogo trae más de mil: depósitos y préstamos de cada provincia y municipio, LEBAC que ya no existen, duplicados)
+R = lambda a, b: list(range(a, b + 1))
+GRUPOS = {
+    "Inflación e índices": [27, 28, 29, 30, 31, 40],
+    "Reservas y tipo de cambio": [1, 4, 5, 74, 76, 77] + R(78, 82),
+    "Dinero y base monetaria": R(15, 19) + [25] + R(46, 55) + [58, 59, 109, 197] + R(152, 155) + [158, 196],
+    "Depósitos": R(21, 24) + [91] + R(94, 97) + [104, 108],
+    "Préstamos": [26] + R(110, 117) + [125],
+    "Tasas": [7, 8, 11, 12, 13, 14, 35, 44, 45, 135, 138, 141, 144, 145, 146, 150, 151, 160, 162, 164],
+}
+NOMBRES = {104: "Depósitos del sector privado (en pesos)", 108: "Depósitos del sector privado (en dólares)", 125: "Préstamos en dólares al sector privado",
+           91: "Depósitos en pesos de los sectores público y privado", 35: "Tasa de interés BADLAR de bancos privados (TEA)", 45: "Tasa de interés TAMAR de bancos privados (TEA)"}
+GR = {i: g for g, ids in GRUPOS.items() for i in ids}
+for x in CAT:
+    if x["id"] in GR:
+        x["c"] = GR[x["id"]]
+        x["n"] = NOMBRES.get(x["id"], x["n"]).rstrip(". ")
+CAT = [x for x in CAT if x["id"] in GR]
+for f in os.listdir(DIR):  # las que quedaron afuera no se guardan
+    if f.endswith(".json") and f != "index.json" and f[:-5].isdigit() and int(f[:-5]) not in GR:
+        os.remove(os.path.join(DIR, f))
 idxp = os.path.join(DIR, "index.json")
 try:
     old = {x["id"]: x for x in json.load(open(idxp))}
