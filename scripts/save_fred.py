@@ -8,33 +8,44 @@ import csv, io, json, os, sys, urllib.request, datetime
 DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 OUT = os.path.join(DIR, "fred_spreads.json")
 SERIES = ["BAMLEMHBHYCRPIOAS", "BAMLH0A2HYB", "BAMLEMRLCRPILAOAS"]
+# macro de EEUU para el graficador: data/fred/<id>.json = {"d": [[fecha, valor]]}, en las unidades de FRED (las diarias desde 2000)
+MACRO = ["CPIAUCSL", "CPILFESL", "PCEPILFE", "DFF", "DGS3MO", "DGS5", "DGS30", "T10Y2Y", "T10YIE", "DFII10", "UNRATE", "PAYEMS",
+         "A191RL1Q225SBEA", "INDPRO", "UMCSENT", "WALCL", "M2SL", "DTWEXBGS", "SP500", "NASDAQCOM", "VIXCLS", "DCOILWTICO", "DCOILBRENTEU", "MORTGAGE30US"]
+MDIR = os.path.join(DIR, "fred")
+
+
+MUERTO = [0]
 
 
 def get(url, tries=3):
     err = None
+    if MUERTO[0] >= 3:  # tres series seguidas sin respuesta: FRED está bloqueando, no tiene sentido esperar las demás
+        raise RuntimeError("FRED no responde, salteada")
     for k in range(tries):  # FRED a veces no contesta a los runners de GitHub: reintenta con headers de navegador
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept": "text/csv,application/json,*/*", "Accept-Language": "en-US,en;q=0.9"})
             with urllib.request.urlopen(req, timeout=40) as r:
+                MUERTO[0] = 0
                 return r.read().decode("utf-8")
         except Exception as e:
             err = e
+    MUERTO[0] += 1
     raise err
 
 
-def serie(sid, desde=None):
+def serie(sid, desde=None, k=100):
     key = os.environ.get("FRED_API_KEY")
     out = {}
     if key:
         j = json.loads(get("https://api.stlouisfed.org/fred/series/observations?series_id=%s&api_key=%s&file_type=json%s" % (sid, key, "&observation_start=" + desde if desde else "")))
         for o in j.get("observations", []):
             if o["value"] not in (".", ""):
-                out[o["date"]] = round(float(o["value"]) * 100, 1)
+                out[o["date"]] = round(float(o["value"]) * k, 4)
     else:
         rows = list(csv.reader(io.StringIO(get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + sid + ("&cosd=" + desde if desde else "")))))
         for r in rows[1:]:
             if len(r) >= 2 and r[1] not in (".", ""):
-                out[r[0]] = round(float(r[1]) * 100, 1)
+                out[r[0]] = round(float(r[1]) * k, 4)
     return out
 
 
@@ -51,6 +62,22 @@ def main():
             v = serie(sid, (datetime.date.today() - datetime.timedelta(days=120)).isoformat() if len(old) > 500 else None)  # con historia, solo los últimos meses (menos para bajar)
             if len(v) > (20 if len(old) > 500 else 50):
                 s[sid] = {**s.get(sid, {}), **v}
+                ok += 1
+                print(sid, len(v), "datos, último", max(v))
+        except Exception as e:
+            print("falló", sid, e, file=sys.stderr)
+    os.makedirs(MDIR, exist_ok=True)
+    for sid in MACRO:
+        f = os.path.join(MDIR, sid + ".json")
+        try:
+            old = dict(map(tuple, json.load(open(f))["d"]))
+        except Exception:
+            old = {}
+        try:
+            v = serie(sid, (datetime.date.today() - datetime.timedelta(days=400)).isoformat() if len(old) > 40 else "2000-01-01", 1)
+            if v:
+                old.update(v)
+                json.dump({"d": sorted([d, x] for d, x in old.items())}, open(f, "w"), separators=(",", ":"))
                 ok += 1
                 print(sid, len(v), "datos, último", max(v))
         except Exception as e:
