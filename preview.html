@@ -19158,7 +19158,14 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   }
   function enc() { try { return btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.s, rg: ST.rg, d0: ST.d0, tr: ST.tr })))).replace(/=+$/, ''); } catch (e) { return ''; } }
   function fromHash() { try { var h = new URLSearchParams(location.hash.slice(1)), g = h.get('g'); if (!g || h.get('tab') !== 'gfx') return false; var o = JSON.parse(decodeURIComponent(escape(atob(g)))); if (o && o.s) { ST = Object.assign(JSON.parse(JSON.stringify(DEF)), o); return true; } } catch (e) {} return false; }
-  function ready(cb) { addBonos(); addAcc().then(function () { opts(); cb && cb(); }); }
+  var BCR = false;
+  function addBcra() { // todas las series de la API del BCRA (data/bcra, scripts/save_bcra.py), por categoría
+    if (BCR) return Promise.resolve(); return J('data/bcra/index.json').then(function (L) { if (BCR) return; BCR = true;
+      var uu = function (u) { u = String(u || ''); return /porcent|%/i.test(u) ? '%' : /millones de d[oó]lares/i.test(u) ? 'US$ M' : /millones de pesos/i.test(u) ? '$ M' : /d[oó]lar/i.test(u) ? 'US$' : /pesos/i.test(u) ? '$' : /[íi]ndice/i.test(u) ? '' : u.replace(/^en /i, '').slice(0, 18); };
+      (L || []).forEach(function (x) { add('BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, x.n + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); }); });
+    }).catch(function () {});
+  }
+  function ready(cb) { addBonos(); Promise.all([addAcc(), addBcra()]).then(function () { opts(); cb && cb(); }); }
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
