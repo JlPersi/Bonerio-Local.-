@@ -19154,7 +19154,9 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     return out;
   }
   var nameOf = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return s.a; return b ? a.n + ' ' + OPN[s.op] + ' ' + b.n : a.n; };
-  var unitOf = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return ''; if (!b) return a.u; if (s.op === 'b') return '×'; if (s.op === 'e') return a.u; if (s.op === '/') return a.u === b.u ? 'ratio' : (a.u || '') + '/' + (b.u || ''); return a.u === '%' || /^%/.test(a.u) ? 'pp' : a.u; };
+  var DFS = { real: '$ de hoy', uva: 'UVA', mep: 'US$ MEP', ccl: 'US$ CCL' }, pesoU = function (u) { return /\$/.test(u || '') && !/US\$|USD|\//.test(u); }; /* se deflactan solo las series en pesos */
+  var unitOf = function (s) { var u = unitOf0(s); return ST.df && DFS[ST.df] && pesoU(u) ? u.replace('$', DFS[ST.df]) : u; };
+  var unitOf0 = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return ''; if (!b) return a.u; if (s.op === 'b') return '×'; if (s.op === 'e') return a.u; if (s.op === '/') return a.u === b.u ? 'ratio' : (a.u || '') + '/' + (b.u || ''); return a.u === '%' || /^%/.test(a.u) ? 'pp' : a.u; };
   function serie(s) { // [[t, v]] de una serie del gráfico (simple u operación)
     if (!s.op || !s.b) return load(s.a);
     if (s.op === 'b' || s.op === 'e') return Promise.all([load(s.a), load(s.b)]).then(function (r) { if (!r[0] || !r[1]) return null; return betaOf(div(r[0], r[1], function (x, y) { return [x, y]; }), s.op); });
@@ -19183,7 +19185,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     '<div class="chips pr" id="gfxPre" data-html2canvas-ignore="true" style="margin:0 0 12px"><span class="note" style="margin:0 4px 0 0">Para arrancar</span>' + PRE.map(function (p, i) { return '<button type="button" data-pre="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div>' +
     '<div class="ctl sxc" data-html2canvas-ignore="true" style="margin:0 0 12px"><label>Categoría<select id="gfxCat" style="min-width:150px">' + SECS.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label><label>Buscar<input id="gfxQ" type="search" placeholder="YPF, inflación, AL30…" style="min-width:170px;height:38px;box-sizing:border-box"></label><label>Serie<select id="gfxA" style="min-width:230px"></select></label><label>Operación<select id="gfxOp" style="min-width:120px"><option value="">Ninguna</option><option value="/">÷ dividir por</option><option value="-">− restar</option><option value="b" title="Cuánto se mueve la primera serie por cada unidad que se mueve la segunda, con los cambios diarios de las últimas 60 ruedas">β móvil contra</option><option value="e" title="El movimiento de la primera serie que la segunda no explica (con su β de las 60 ruedas anteriores), acumulado">Residuo propio contra</option></select></label><label id="gfxBL" style="display:none">Segunda serie<select id="gfxB" style="min-width:230px"></select></label><label>Eje<select id="gfxAx" style="min-width:110px"><option value="l">Izquierdo</option><option value="r">Derecho</option></select></label><button class="act" id="gfxAdd" type="button">Agregar</button></div>' +
     '<div id="gfxChips" data-html2canvas-ignore="true" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>' +
-    '<div class="ctl sxc" data-html2canvas-ignore="true" style="margin:0 0 12px;align-items:flex-end"><label>Rango<span class="seg" id="gfxRg">' + RG.map(function (r) { return '<button type="button" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</span></label><label>Desde<input type="date" id="gfxD0"></label><label>Ver<span class="seg" id="gfxTr"><button type="button" data-v="lvl">Nivel</button><button type="button" data-v="b100">Base 100</button><button type="button" data-v="pct">Var. %</button></span></label><label title="Promedio móvil de cada serie: saca el ruido diario (útil con el volumen)">Suavizar<span class="seg" id="gfxSm"><button type="button" data-v="0">No</button><button type="button" data-v="5">5 ruedas</button><button type="button" data-v="20">20 ruedas</button></span></label></div>' +
+    '<div class="ctl sxc" data-html2canvas-ignore="true" style="margin:0 0 12px;align-items:flex-end"><label>Rango<span class="seg" id="gfxRg">' + RG.map(function (r) { return '<button type="button" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</span></label><label>Desde<input type="date" id="gfxD0"></label><label>Ver<span class="seg" id="gfxTr"><button type="button" data-v="lvl">Nivel</button><button type="button" data-v="b100">Base 100</button><button type="button" data-v="pct">Var. %</button></span></label><label id="gfxB0L" title="El día en que todas las series valen 100 (o 0 % en Var. %); vacío: el primer día del rango">Base en<input type="date" id="gfxB0"></label><label title="Las series en pesos, en términos reales (pesos de hoy, ajustados por CER), en UVAs o en dólares. Las tasas, los spreads y las series en dólares no cambian">Medir en<select id="gfxDf"><option value="">Nominal</option><option value="real">Real (pesos de hoy, CER)</option><option value="uva">UVA</option><option value="mep">Dólares MEP</option><option value="ccl">Dólares CCL</option></select></label><label title="Promedio móvil de cada serie: saca el ruido diario (útil con el volumen)">Suavizar<span class="seg" id="gfxSm"><button type="button" data-v="0">No</button><button type="button" data-v="5">5 ruedas</button><button type="button" data-v="20">20 ruedas</button></span></label></div>' +
     '<div class="chart-wrap" id="gfxW" style="position:relative;height:460px"><canvas id="gfxCv"></canvas></div><p class="note" id="gfxN" data-html2canvas-ignore="true" style="margin-top:10px"></p><div class="kp" id="gfxK" data-html2canvas-ignore="true"></div></div>';
   var st = document.createElement('style'); st.textContent = '#gfx .seg{height:38px}#gfx .seg button{padding:0 12px}#gfxChips .gc{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;color:var(--tx);background:var(--bg)}#gfxChips .gc i{width:10px;height:10px;border-radius:50%;flex:none}#gfxChips .gc button{background:none;border:1px solid var(--bd);border-radius:999px;color:var(--mu);font:inherit;font-size:12px;padding:2px 8px;cursor:pointer}#gfxChips .gc button:hover{color:var(--tx);border-color:var(--tx)}#gfxChips .gc small{color:var(--mu)}@media (max-width:700px){#gfxW{height:340px!important}#gfx .seg{flex-wrap:wrap;height:auto}#gfx .seg button{padding:8px 10px}#gfx .ctl select{min-width:0!important;width:100%}}';
   document.head.appendChild(st);
@@ -19196,7 +19198,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   function chips() {
     $('gfxChips').innerHTML = ST.s.length ? ST.s.map(function (s, i) { return '<span class="gc"><i style="background:' + COL[i % COL.length] + '"></i>' + esc(nameOf(s)) + ' <small>' + esc(unitOf(s)) + '</small><button type="button" data-ax="' + i + '" title="Cambiar de eje">' + (s.ax === 'r' ? 'Eje der.' : 'Eje izq.') + '</button><button type="button" data-rm="' + i + '" title="Quitar">×</button></span>'; }).join('') : '<span class="note">Agregá una serie para empezar.</span>';
     [].forEach.call($('gfxRg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === ST.rg && !ST.d0); });
-    [].forEach.call($('gfxTr').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === ST.tr); }); [].forEach.call($('gfxSm').children, function (b) { b.classList.toggle('on', +b.getAttribute('data-v') === (+ST.sm || 0)); });
+    [].forEach.call($('gfxTr').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === ST.tr); }); $('gfxDf').value = ST.df || ''; $('gfxB0').value = ST.b0 || ''; $('gfxB0L').style.display = ST.tr === 'lvl' ? 'none' : ''; [].forEach.call($('gfxSm').children, function (b) { b.classList.toggle('on', +b.getAttribute('data-v') === (+ST.sm || 0)); });
     $('gfxD0').value = ST.d0 || '';
   }
   function startOf(last) {
@@ -19210,8 +19212,11 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     chips(); save(); var tok = ++TOK;
     if (!ST.s.length) { if (CH) { CH.destroy(); CH = null; } $('gfxN').textContent = ''; $('gfxK').innerHTML = ''; ROWS = null; return; }
     $('gfxN').textContent = 'Cargando series…';
-    Promise.all(ST.s.map(serie)).then(function (R) {
-      if (tok !== TOK) return;
+    var dfId = { real: 'm:cer', uva: CAT['b:31'] ? 'b:31' : 'm:cer', mep: 'm:mep', ccl: 'm:ccl' }[ST.df || ''];
+    Promise.all(ST.s.map(serie).concat([dfId ? load(dfId) : null])).then(function (R) {
+      if (tok !== TOK) return; var DF = R.pop();
+      if (dfId && DF && DF.length) { var lastI = DF[DF.length - 1][1], at = function (t) { var lo = 0, hi = DF.length - 1, r = -1; while (lo <= hi) { var m = (lo + hi) >> 1; if (DF[m][0] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r >= 0 && t - DF[r][0] <= 45 ? DF[r][1] : null; }; /* deflactor: el último dato del índice hasta ese día */
+        R = R.map(function (a, i) { if (!a || !pesoU(unitOf0(ST.s[i]))) return a; return a.map(function (p) { var I = at(p[0]); return I > 0 ? [p[0], ST.df === 'real' ? p[1] * lastI / I : p[1] / I] : null; }).filter(Boolean); }); }
       var last = -1e9; R.forEach(function (a) { if (a && a.length) last = Math.max(last, a[a.length - 1][0]); });
       var t0 = startOf(last), days = {};
       R.forEach(function (a) { (a || []).forEach(function (p) { if (p[0] >= t0) days[p[0]] = 1; }); });
@@ -19222,7 +19227,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
         return out;
       });
       if (+ST.sm > 1) al = al.map(function (v) { var w = +ST.sm; return v.map(function (x, i) { if (x == null) return null; var z = 0, c = 0; for (var k = Math.max(0, i - w + 1); k <= i; k++) if (v[k] != null) { z += v[k]; c++; } return c ? z / c : null; }); }); /* suavizado: promedio móvil de las últimas N ruedas */
-      var tr = al.map(function (v) { var b = null; for (var i = 0; i < v.length; i++) if (v[i] != null) { b = v[i]; break; } if (ST.tr === 'lvl' || b == null || !b) return v; return v.map(function (x) { return x == null ? null : ST.tr === 'b100' ? x / b * 100 : (x / b - 1) * 100; }); });
+      var tB = ST.b0 ? bxDayNum(ST.b0) : null, tr = al.map(function (v) { var b = null, i; if (tB != null) for (i = 0; i < v.length; i++) if (X[i] >= tB && v[i] != null) { b = v[i]; break; } if (b == null) for (i = 0; i < v.length; i++) if (v[i] != null) { b = v[i]; break; } if (ST.tr === 'lvl' || b == null || !b) return v; return v.map(function (x) { return x == null ? null : ST.tr === 'b100' ? x / b * 100 : (x / b - 1) * 100; }); });
       ROWS = { X: X, al: al, tr: tr };
       var tx = getComputedStyle(document.body).getPropertyValue('--mu').trim() || '#a1a1aa', bd = getComputedStyle(document.body).getPropertyValue('--bd').trim() || '#27272a';
       var useR = ST.tr === 'lvl' && ST.s.some(function (s) { return s.ax === 'r'; }) && ST.s.some(function (s) { return s.ax !== 'r'; }), /* con todo de un mismo lado, un solo eje */ lg = X.length > 400;
@@ -19250,7 +19255,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       $('gfxK').innerHTML = k;
     });
   }
-  function enc() { try { return btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.s, rg: ST.rg, d0: ST.d0, tr: ST.tr, sm: ST.sm || 0 })))).replace(/=+$/, ''); } catch (e) { return ''; } }
+  function enc() { try { return btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.s, rg: ST.rg, d0: ST.d0, tr: ST.tr, sm: ST.sm || 0, df: ST.df || '', b0: ST.b0 || '' })))).replace(/=+$/, ''); } catch (e) { return ''; } }
   function fromHash() { try { var h = new URLSearchParams(location.hash.slice(1)), g = h.get('g'); if (!g || h.get('tab') !== 'gfx') return false; var o = JSON.parse(decodeURIComponent(escape(atob(g)))); if (o && o.s) { ST = Object.assign(JSON.parse(JSON.stringify(DEF)), o); return true; } } catch (e) {} return false; }
   var BCR = false;
   function addBcra() { // todas las series de la API del BCRA (data/bcra, scripts/save_bcra.py), por categoría
@@ -19286,6 +19291,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   $('gfxCat').addEventListener('change', opts); $('gfxQ').addEventListener('input', function () { clearTimeout(opts.t); opts.t = setTimeout(opts, 120); });
   $('gfxOp').addEventListener('change', function () { $('gfxBL').style.display = this.value ? '' : 'none'; });
   $('gfxD0').addEventListener('change', function () { ST.d0 = this.value || ''; draw(); });
+  $('gfxB0').addEventListener('change', function () { ST.b0 = this.value || ''; draw(); }); $('gfxDf').addEventListener('change', function () { ST.df = this.value; draw(); });
   var _tt = window.toggleTheme; if (_tt) window.toggleTheme = function () { _tt.apply(this, arguments); setTimeout(draw, 0); };
   window.addEventListener('hashchange', function () { if (fromHash()) ready(draw); });
   var _sw = window.switchTab; window.switchTab = function (id) { _sw.apply(this, arguments); if (id === 'gfx') { var gc = $('globalControls'); if (gc) gc.style.display = 'none'; ready(draw); } };
