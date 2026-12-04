@@ -1,7 +1,10 @@
 """Referidos: cuenta quién tocó un código de descuento (ej. tradinglab10 / tradinglab15) en la página y si ya es PRO.
    La página guarda el código en user_metadata.ref (con ref_plan y ref_at) al tocarlo. Las altas pagas con descuento
    también se ven en Mercado Pago, en los suscriptores de cada link con descuento.
-   Se corre a mano desde Actions («Referidos»). Opcional: código para filtrar. Secret: SUPABASE_SERVICE_KEY."""
+   Se corre a mano desde Actions («Referidos»). Opcional: código para filtrar. Secret: SUPABASE_SERVICE_KEY.
+   Para cargar un código nuevo en la página (BLREF, sin que quede legible):
+     python3 scripts/referidos.py --cifrar CODIGO PLAN LINK   (PLAN: 0 mensual, 1 6 meses, 2 12 meses; LINK: https://mpago.la/...)
+   e imprime el par [control, cifrado] para agregar en BLREF[PLAN]."""
 import datetime as dt, json, os, sys, urllib.request
 from collections import Counter
 
@@ -25,7 +28,18 @@ def usuarios():
         page += 1
 
 
+def cifrar(codigo, plan, link):
+    import hashlib
+    c, i, suf = codigo.strip().lower(), int(plan), link.strip().rsplit("/", 1)[-1]
+    k = hashlib.sha256(f"blref|{c}|{i}".encode()).digest()
+    assert len(suf) <= 32
+    chk = hashlib.sha256(f"blchk|{c}|{i}".encode()).hexdigest()[:16]
+    print(f"['{chk}', '{bytes(a ^ b for a, b in zip(suf.encode(), k)).hex()}']")
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--cifrar":
+        return cifrar(*sys.argv[2:5])
     filtro = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
     hoy = (dt.datetime.utcnow() - dt.timedelta(hours=3)).date().isoformat()
     filas = []
