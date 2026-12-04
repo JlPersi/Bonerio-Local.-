@@ -8922,7 +8922,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     form();
   }
   function form() {
-    var m = M[$('alM').value], lb = m[6] || ['Especie', 'AL30'], sg = !!SIG[$('alM').value]; $('alT1l').style.display = m[1] ? '' : 'none'; $('alT2l').style.display = m[2] ? '' : 'none'; $('alOpl').style.display = $('alVl').style.display = sg ? 'none' : '';
+    var m = M[$('alM').value], lb = m[6] || ['Especie', 'AL30'], sg = !!SIG[$('alM').value]; $('alT1l').style.display = m[1] ? '' : 'none'; $('alT2l').style.display = m[2] ? '' : 'none'; $('alOpl').style.display = $('alVl').style.display = sg ? 'none' : ''; if (sg && $('alC').value === 'ambos') $('alC').value = 'push';
     $('alT1l').firstChild.textContent = lb[0]; $('alT1').placeholder = lb[1]; $('alT1').style.width = /NOV26/.test(lb[1]) ? '130px' : ''; list(); now();
   }
   function now() {
@@ -8969,7 +8969,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     if (SIG[m] && (AL || []).some(function (x) { return x.metrica === m; })) return msg('alNow', 'Ya tenés esa alerta (abajo, en Mis alertas).', false); if (SIG[m]) v = m === 'volinusual' ? 3 : 0;
     if (m === 'caucion' && t1 && !/^\d+$/.test(t1)) return msg('alNow', 'El plazo de la caución va en días (1, 7, 30…).', false); if (!isFinite(v)) return msg('alNow', 'Poné el valor.', false);
     var row = { email: A.user.email, metrica: m, ticker: M[m][1] ? t1 : null, ticker2: M[m][2] ? t2 : null, op: SIG[m] ? '>' : $('alOp').value, valor: v, nota: $('alN').value.trim() || null, activa: true };
-    if (!NOCANAL) row.canal = $('alC').value;
+    if (!NOCANAL) row.canal = SIG[m] && $('alC').value === 'ambos' ? 'push' : $('alC').value; // las señales van por notificación, salvo que pida solo mail
     busy = true; $('alAdd').disabled = true;
     A.sb.from('alertas').insert(row).then(function (r) {
       if (r.error && /canal/.test(r.error.message) && !NOCANAL) { NOCANAL = true; busy = false; $('alAdd').disabled = false; return add(); } // la tabla todavía sin la columna canal: le llega por los dos lados
@@ -8984,7 +8984,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   window.ALSIG = { paint: function () { if (AL == null && auth()) { AL = []; fetchAll(); } bells(); }, toggle: function (m, done) {
     var A = auth(); if (!A) { if (window.switchTab) window.switchTab('alert'); return; }
     var go = function () { var ex = (AL || []).filter(function (x) { return x.metrica === m; })[0];
-      var q = ex ? A.sb.from('alertas').delete().eq('id', ex.id) : A.sb.from('alertas').insert(NOCANAL ? { email: A.user.email, metrica: m, op: '>', valor: m === 'volinusual' ? 3 : 0, activa: true } : { email: A.user.email, metrica: m, op: '>', valor: m === 'volinusual' ? 3 : 0, activa: true, canal: 'ambos' });
+      var q = ex ? A.sb.from('alertas').delete().eq('id', ex.id) : A.sb.from('alertas').insert(NOCANAL ? { email: A.user.email, metrica: m, op: '>', valor: m === 'volinusual' ? 3 : 0, activa: true } : { email: A.user.email, metrica: m, op: '>', valor: m === 'volinusual' ? 3 : 0, activa: true, canal: 'push' });
       q.then(function (r) { if (r.error) { if (done) done(r.error.message); return; } fetchAll(); if (done) done(null, !ex); if (!ex && (!('Notification' in window) || Notification.permission !== 'granted')) pushOn(); }); };
     if (AL == null) A.sb.from('alertas').select('*').then(function (r) { AL = r.data || []; go(); }); else go();
   } };
@@ -9021,7 +9021,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     $('alL').innerHTML = AL.length ? AL.map(function (a) {
       var v = val(a), dis = a.disparada_en ? new Date(a.disparada_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null;
       return '<div class="li' + (a.activa ? '' : ' off') + '"><div><b class="nm" data-see="' + a.id + '" title="Ver el activo">' + esc(name(a)) + '</b><small>' + (SIG[a.metrica] ? 'cada señal nueva' + (a.disparada_en ? ' · el último aviso, el ' + new Date(a.disparada_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '') : (a.op === '>' ? 'sube por encima de ' : 'baja por debajo de ') + fv(a.valor, a.metrica)) + (a.nota ? ' · ' + esc(a.nota) : '') + '</small></div>' +
-        '<div><small>Ahora</small><b>' + (SIG[a.metrica] ? '—' : fv(v, a.metrica)) + '</b></div><div><small>Aviso</small>' + esc(CAN[a.canal] || CAN.ambos) + '</div>' +
+        '<div><small>Ahora</small><b>' + (SIG[a.metrica] ? '—' : fv(v, a.metrica)) + '</b></div><div><small>Aviso</small>' + esc(SIG[a.metrica] ? (a.canal === 'mail' ? CAN.mail : CAN.push) : CAN[a.canal] || CAN.ambos) + '</div>' +
         '<div><small>Estado</small>' + (a.activa ? '<span class="st ok">Activa</span>' : dis ? '<span class="st no">Saltó el ' + dis + '</span>' : '<span class="st no">Pausada</span>') + '</div>' +
         '<div class="bt"><button data-tg="' + a.id + '">' + (a.activa ? 'Pausar' : 'Reactivar') + '</button><button data-del="' + a.id + '">Borrar</button></div></div>';
     }).join('') : '<p class="note">Todavía no tenés alertas.</p>';

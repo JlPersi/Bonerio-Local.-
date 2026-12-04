@@ -288,7 +288,7 @@ def aviso_senales(a, nuevas, subs):
                             pass
         except Exception as e:
             print("push", e)
-    if (canal in ("mail", "ambos") or not sent) and RESEND and a.get("email"):
+    if canal == "mail" and RESEND and a.get("email"):  # las señales van por notificación; por mail solo si eligió «Solo mail»
         import html as H
         li = "".join(f'<li style="margin:0 0 10px"><b>{H.escape(x["tag"])}</b> · {H.escape(x["t"])}<br><span style="color:#71717a;font-size:13px">{H.escape(x.get("d") or "")}</span></li>' for x in nuevas)
         body = ('<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18181b">'
