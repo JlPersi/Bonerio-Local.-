@@ -19091,6 +19091,9 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k;
       add('Precio · ' + FAMN[f], 'p:' + k, k + (f === 'usd' ? ' · precio MEP' : ' · precio'), f === 'usd' ? 'US$' : '$', function () { return ths().then(function () { var x = window.THS.px(k); return x && x.p ? x.p.map(function (p) { return [p[0], p[1]]; }) : []; }); });
     }); });
+    var tdy = bxToday(); ['fija', 'cer', 'tamar', 'dl'].forEach(function (f) { var L = (G[f] || []).filter(function (o) { return o.mat > tdy; }); for (var i = 0; i + 1 < L.length; i++) (function (a, b) { var lin = f === 'tamar'; /* la forward de cada tramo entre vencimientos seguidos, con la misma cuenta que Forwards */
+      add('Forward · ' + FAMN[f], 'fw:' + a + '_' + b, 'Forward ' + a + ' → ' + b, lin ? '% s/TAMAR' : f === 'cer' ? '% real' : f === 'dl' ? '% USD' : '% TEA', function () { return ths().then(function () { var mb = {}, out = []; window.THS.series(b, '', 0).forEach(function (r) { mb[r.t] = r; }); window.THS.series(a, '', 0).forEach(function (ra) { var rb = mb[ra.t]; if (!rb) return; var da = ra.D / 365, db = rb.D / 365; if (!(db - da > 7 / 365)) return; var v = lin ? (rb.m * db - ra.m * da) / (db - da) * 100 : (Math.pow(Math.pow(1 + rb.y, db) / Math.pow(1 + ra.y, da), 1 / (db - da)) - 1) * 100; if (v != null && isFinite(v) && Math.abs(v) < 200) out.push([ra.t, v]); }); return out; }); });
+    })(L[i].k, L[i + 1].k); });
   }
   function flowsOf(k, f) { // [[día ex, monto por 100 VN originales]]: los pagos del bono, también los ya hechos
     var fl = []; try { if (f === 'usd') { var b = typeof B !== 'undefined' ? B.filter(function (x) { return x.k === k; })[0] : null; if (b) fl = bxFullFlows(b); } else if (typeof X !== 'undefined' && X.paidFlows && X.INST && X.INST[k]) fl = X.paidFlows(k); } catch (e) { fl = []; }
@@ -19170,7 +19173,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     ['AL30 contra GD30 (precio)', [{ a: 'p:AL30', op: '/', b: 'p:GD30', ax: 'l' }], '1a']
   ];
   var SECS = [['', 'Todas'], ['ar', 'Macro Argentina'], ['bcra', 'BCRA'], ['bon', 'Bonos'], ['on', 'ONs por empresa'], ['acc', 'Acciones'], ['us', 'EEUU y mundo']];
-  function secOf(g) { return /^EEUU/.test(g) ? 'us' : /^BCRA/.test(g) ? 'bcra' : /^(TIR|Precio|Total return) ·/.test(g) ? 'bon' : /^Empresas/.test(g) ? 'on' : /^Acciones/.test(g) ? 'acc' : 'ar'; }
+  function secOf(g) { return /^EEUU/.test(g) ? 'us' : /^BCRA/.test(g) ? 'bcra' : /^(TIR|Precio|Total return|Forward) ·/.test(g) ? 'bon' : /^Empresas/.test(g) ? 'on' : /^Acciones/.test(g) ? 'acc' : 'ar'; }
   root.innerHTML = '<div class="card sx" id="gfxC"><div class="sxh" style="flex-wrap:nowrap;align-items:center;margin-bottom:6px"><div style="min-width:0"><p class="qh" style="margin:0">Graficador</p></div><div class="sxb" data-html2canvas-ignore="true">' +
     '<button class="icon-btn" id="gfxLink" title="Copiar el link de este gráfico">' + ICL + '</button><button class="icon-btn" id="gfxX" title="Bajar los datos del gráfico en Excel">' + ICX + '</button><button class="icon-btn" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'gfxC\', \'Bonerio_Graficador\')" title="Descargar en HD">' + ICD + '</button></div></div>' +
     '<p class="qs" style="margin:0 0 14px">Cualquier serie contra cualquier otra: TIR y precio de cada bono, acciones en pesos y en dólares, dólar, tasas, riesgo país y spreads internacionales. Cada una va al eje que elijas, y se pueden dividir o restar dos series (ratios y spreads).</p>' +
