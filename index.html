@@ -3392,6 +3392,11 @@ const PSOLD = {"INST":{"S16E6":{"k":"cap","f":"fija","iss":20320,"r":[[20469,119
     var h = PSD.H[k], t = h.s, a = []; for (var i = 0; i < h.d.length; i++) { t += h.d[i]; a.push([t, h.p[i]]); }
     HIST[k] = a; PRICE[k] = a[a.length - 1][1];
   });
+  /* bonos con put del tenedor: además del bono al vencimiento, la especie «al put» con los flujos hasta el ejercicio y el rescate a la par, con el mismo precio */
+  INST = Object.assign({}, INST);
+  [['TY30P', '2027-05-31']].forEach(function (p) { var o = INST[p[0]], t = bxDayNum(p[1]), k = p[0] + '·put'; if (!o) return; var r = o.r.filter(function (q) { return q[0] <= t; }).map(function (q) { return q.slice(); }), l = r[r.length - 1]; if (!l || l[0] !== t) return;
+    l[2] = l[5]; l[1] = l[4] + l[5]; l[5] = 0; INST[k] = Object.assign({}, o, { r: r, put: p[0] });
+    [PRICE, HIST].forEach(function (M) { Object.defineProperty(M, k, { get: function () { return M[p[0]]; }, set: function () {}, enumerable: true, configurable: true }); }); });
   function ptsOf(k) {
     var a = HIST[k].slice(), last = a[a.length - 1][0];
     Object.keys(LOGARS).sort().forEach(function (d) { var t = bxDayNum(d); if (t > last && LOGARS[d][k] != null) a.push([t, LOGARS[d][k]]); });
@@ -3958,6 +3963,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     return { c: c, rowf: rowf, wsse: wsse, sse: sse, res: res, p: c.length };
   }
   function fairFit(P, model) { // curva suave: automática (mejor forma, siempre monótona) o un modelo fijo a elección
+    P = P.filter(function (p) { var k = String(p.k || '').replace(/ \*$/, ''); return !Object.keys(INST).some(function (q) { return INST[q].put === k; }); }); /* el bono con put al vencimiento lleva una opción adentro: no arma la curva (sí su versión al put) */
     var n = P.length; model = model || 'auto'; if (n < 3) return null; var all = [];
     var x0 = Math.min.apply(null, P.map(function (p) { return p.x; })), x1 = Math.max.apply(null, P.map(function (p) { return p.x; })), best = null, cands = [], pd_ = (x1 - x0) * 0.04; x0 = Math.max(0, x0 - pd_); x1 += pd_; // se exige monotonía también en el tramo extra que se dibuja
     var note = '', M = model, need = { quad: 4, ns: 5, nsj: 6 }, nmOf = function (m) { var c = CURVES.filter(function (c) { return c[0] === m; })[0]; return c ? c[1] : 'Nelson-Siegel con salto'; };
