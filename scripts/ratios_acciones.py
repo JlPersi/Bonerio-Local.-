@@ -5,6 +5,7 @@ data/acciones/<TICKER>.json -> data/acciones/ratios.json. El formato de los bala
 Ratios (con el último balance publicado a cada fecha):
 - P/E TTM = capitalización / resultado neto atribuible a la controlante de los últimos 12 meses
 - P/VL = capitalización / patrimonio neto de la controlante
+  (P/E y P/VL con el balance en moneda de su cierre, sin reexpresar a hoy: la convención del mercado)
 - EV/EBITDA TTM, con EV = capitalización + deuda financiera − caja e inversiones y EBITDA = resultado operativo + depreciaciones
 - ROE TTM, margen EBITDA y margen neto
 Inflación (NIC 29): cada balance está en moneda de su fecha de cierre. Para sumar trimestres (TTM) y para comparar con el precio de
@@ -298,8 +299,10 @@ def main():
                     k *= sp["factor"]
             mcap = price * c["acciones"] * k
             ev = mcap + ((c["deuda"] or 0) - (c["caja"] or 0)) * f if c["deuda"] is not None or c["caja"] is not None else None
-            row = {"d": d, "pe": div(mcap, c["ni"] * f if c["ni"] is not None else None),
-                   "pvl": div(mcap, c["pn"] * f if c["pn"] is not None else None),
+            # P/E y P/VL como los informa el mercado (IEB, brokers): precio de hoy contra el último balance en su moneda de cierre,
+            # sin llevarlo por CER a la fecha (si no, el patrimonio crece con la inflación y el múltiplo da 4% a 6% más bajo)
+            row = {"d": d, "pe": div(mcap, c["ni"] * esc if c["ni"] is not None else None),
+                   "pvl": div(mcap, c["pn"] * esc if c["pn"] is not None else None),
                    "ev_ebitda": div(ev, c["ebitda"] * f if c["ebitda"] is not None else None)}
             serie.append([d, row["pe"], row["pvl"], row["ev_ebitda"]]); last = (row, c, mcap)
         res = {"balances": len(per), "serie_cols": ["d", "pe", "pvl", "ev_ebitda"], "serie": serie}
@@ -313,7 +316,7 @@ def main():
                                  roe=div(c["ni"], c["pn"]) if c["pn"] and c["pn"] > 0 else None, roa=div(c["ni"], c["activo"]), margen_ebitda=div(c["ebitda"], c["ventas"]), margen_neto=div(c["ni"], c["ventas"]),
                                  ev=round(mcap + dn * f) if dn is not None else None, deuda_neta=hoy(dn), deuda=hoy(c["deuda"]), caja=hoy(c["caja"]),
                                  ebitda=hoy(c["ebitda"]), ventas=hoy(c["ventas"]), ni=hoy(c["ni"]), pn=hoy(c["pn"]),
-                                 ey=div(c["ni"] * f if c["ni"] is not None else None, mcap), dn_ebitda=div(dn, c["ebitda"]), ebit=hoy(c["ebit"]))
+                                 ey=div(c["ni"] * esc if c["ni"] is not None else None, mcap), dn_ebitda=div(dn, c["ebitda"]), ebit=hoy(c["ebit"]))
         res["calidad"] = calidad(calc)
         # trimestres sueltos en dólares
         usd = fx_idx if b.get("moneda_funcional") == "USD" else ccl_idx
