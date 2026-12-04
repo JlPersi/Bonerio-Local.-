@@ -152,7 +152,7 @@ export class Feed {
     let ws;
     for (const force of [false, true]) { const r = await fetch(base(this.env) + '/', { headers: { Upgrade: 'websocket', 'X-Auth-Token': await token(this.env, force) } }); if (r.webSocket) { ws = r.webSocket; break; } }
     if (!ws) throw new Error('websocket de Primary rechazado');
-    ws.accept(); this.ws = ws; this.md5 = {}; this.a5 = {}; this.t5 = {}; // conexión nueva: las suscripciones a demanda se vuelven a pedir
+    ws.accept(); this.ws = ws; this.ct = Date.now(); this.md5 = {}; this.a5 = {}; this.t5 = {}; // conexión nueva: las suscripciones a demanda se vuelven a pedir
     ws.addEventListener('message', (e) => this.onMd(e.data));
     const lost = () => { if (this.ws !== ws) return; this.ws = null; if (this.alive()) setTimeout(() => this.connect().catch((x) => (LASTERR = String(x.message || x))), 3000); };
     ws.addEventListener('close', lost); ws.addEventListener('error', lost);
@@ -215,6 +215,8 @@ export class Feed {
       if (Date.now() - this.lists_t > 10 * 60e3) await this.lists();
       try { await this.recSet(); } catch (e) { LASTERR = String(e.message || e); }
       try { this.shot(); } catch (e) { LASTERR = String(e.message || e); }
+      if (this.ws && this.go) { const x = new Date(Date.now() - 3 * 3600e3), mi = x.getUTCHours() * 60 + x.getUTCMinutes(), w = x.getUTCDay(), d0 = Date.now() - (mi - 630) * 60e3; /* el websocket quedó abierto pero mudo (pasó en plena rueda: 25 minutos sin ticks): si hoy ya hubo datos y hace 3 minutos que no llega nada, se reconecta */
+        if (w > 0 && w < 6 && mi >= 635 && mi <= 1015 && this.lt > d0 && Date.now() - Math.max(this.lt, this.ct || 0) > 3 * 60e3) { const o = this.ws; this.ws = null; try { o.close(1000, 'sin datos'); } catch (e) {} LASTERR = 'websocket mudo: reconectado ' + new Date().toISOString(); } }
       if (!this.ws && this.go) await this.connect().catch((x) => (LASTERR = String(x.message || x)));
     } catch (e) { LASTERR = String(e.message || e); } finally { await this.ctx.storage.setAlarm(Date.now() + 60e3); }
   }
