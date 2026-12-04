@@ -10,10 +10,10 @@ API = "https://apis.datos.gob.ar/series/api/"
 # clave: (nombre, unidad, ids conocidos, búsqueda de respaldo)
 SER = {
     "is_tot": ("Índice de salarios · total", "índice (en $)", ["149.1_TL_INDIIOS_OCTU_0_21"], "indice de salarios total"),
-    "is_reg": ("Índice de salarios · registrados", "índice (en $)", ["149.1_TL_REGADO_OCTU_0_16"], "indice de salarios registrado"),
+    "is_reg": ("Índice de salarios · registrados", "índice (en $)", ["149.1_TL_REGIADO_OCTU_0_16"], "indice de salarios registrado"),
     "is_priv": ("Índice de salarios · privados registrados", "índice (en $)", ["149.1_SOR_PRIADO_OCTU_0_25"], "indice de salarios sector privado registrado"),
     "is_pub": ("Índice de salarios · sector público", "índice (en $)", ["149.1_SOR_PUBICO_OCTU_0_14"], "indice de salarios sector publico"),
-    "is_nreg": ("Índice de salarios · no registrados", "índice (en $)", ["149.1_SOR_NO_RGO_OCTU_0_28"], "indice de salarios no registrado"),
+    "is_nreg": ("Índice de salarios · no registrados (privados)", "índice (en $)", ["149.1_SOR_PRIADO_OCTU_0_28"], "indice de salarios no registrado"),
     "ripte": ("RIPTE (salario promedio de los trabajadores estables)", "$", ["158.1_REPTE_0_0_5"], "ripte"),
 }
 
@@ -71,7 +71,7 @@ def main():
             S[k] = {"n": n, "u": u, "d": got}; ok += 1
     if not ok and not old:
         print("sin datos"); sys.exit(1)
-    json.dump({"generado": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "s": S}, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"generado": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "s": S}, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("ok", ok, "de", len(SER))
 
 
