@@ -19031,6 +19031,14 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   add('Riesgo y spreads', 'f:BAMLH0A2HYB', 'ICE BofA US High Yield B (OAS)', 'pb', function () { return J('data/fred_spreads.json').then(function (o) { return fromMap(o.s.BAMLH0A2HYB); }); });
   add('Índices y dinero', 'm:cer', 'CER', '', function () { return Promise.resolve(fromIdx(IDX().CER, true)); });
   add('Índices y dinero', 'm:m2', 'M2 privado (millones de $)', '$ M', function () { return J('data/monetario.json').then(function (o) { return fromMap(o.M2); }); });
+  var fr = function (id, t) { return J('data/fred/' + id + '.json').then(function (o) { var a = (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); /* y: variación interanual (mensual, 12 datos atrás) · d: cambio contra el dato anterior · k: dividido 1000 */
+    if (t === 'y') return a.slice(12).map(function (r, i) { return [r[0], (r[1] / a[i][1] - 1) * 100]; }); if (t === 'd') return a.slice(1).map(function (r, i) { return [r[0], r[1] - a[i][1]]; }); if (t === 'k') return a.map(function (r) { return [r[0], r[1] / 1000]; }); return a; }); };
+  [['Inflación y actividad', 'CPIAUCSL', 'IPC (CPI), interanual', '%', 'y'], ['Inflación y actividad', 'CPILFESL', 'IPC núcleo (core CPI), interanual', '%', 'y'], ['Inflación y actividad', 'PCEPILFE', 'PCE núcleo, interanual', '%', 'y'], ['Inflación y actividad', 'T10YIE', 'Inflación implícita 10 años (breakeven)', '%'],
+   ['Inflación y actividad', 'A191RL1Q225SBEA', 'PBI real, variación trimestral anualizada', '%'], ['Inflación y actividad', 'INDPRO', 'Producción industrial, interanual', '%', 'y'], ['Inflación y actividad', 'UNRATE', 'Desempleo', '%'], ['Inflación y actividad', 'PAYEMS', 'Empleo no agrícola (nóminas), cambio mensual', 'miles', 'd'], ['Inflación y actividad', 'UMCSENT', 'Confianza del consumidor (Michigan)', ''],
+   ['Tasas', 'DFF', 'Fed funds efectiva', '%'], ['Tasas', 'DGS3MO', 'Treasury 3 meses', '%'], ['Tasas', 'DGS5', 'Treasury 5 años', '%'], ['Tasas', 'DGS30', 'Treasury 30 años', '%'], ['Tasas', 'T10Y2Y', 'Pendiente 10 años contra 2 años', '%'], ['Tasas', 'DFII10', 'Tasa real 10 años (TIPS)', '%'], ['Tasas', 'MORTGAGE30US', 'Hipotecaria 30 años', '%'],
+   ['Fed y dólar', 'WALCL', 'Activos de la Fed', 'US$ MM', 'k'], ['Fed y dólar', 'M2SL', 'M2, interanual', '%', 'y'], ['Fed y dólar', 'DTWEXBGS', 'Índice dólar amplio (DXY ponderado por comercio)', ''],
+   ['Mercados', 'SP500', 'S&P 500', ''], ['Mercados', 'NASDAQCOM', 'Nasdaq Composite', ''], ['Mercados', 'VIXCLS', 'VIX', ''], ['Mercados', 'DCOILWTICO', 'Petróleo WTI', 'US$'], ['Mercados', 'DCOILBRENTEU', 'Petróleo Brent', 'US$']
+  ].forEach(function (x) { add('EEUU · ' + x[0], 'us:' + x[1], x[2], x[3], function () { return fr(x[1], x[4]); }); });
 
   var BONOS = false, ACCS = false;
   var FAMN = { usd: 'Bonos en dólares', cer: 'Bonos CER', tamar: 'Bonos TAMAR', fija: 'Lecaps y Boncaps', dual: 'Duales', dl: 'Dólar linked' };
@@ -19041,8 +19049,41 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       add('TIR · ' + FAMN[f], 'y:' + k, k + (mg ? ' · margen' : ' · TIR'), mg ? '% s/TAMAR' : f === 'usd' ? '% USD' : f === 'cer' ? '% real' : '%', function () { return ths().then(function () { return window.THS.series(k, 'D', 0).map(function (r) { var v = r.y != null ? r.y : r.m; return [r.t, v * 100]; }); }); });
     }); });
     FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k;
+      add('Total return · ' + FAMN[f], 'tr:' + k, k + ' · total return', f === 'usd' ? 'base 100, US$' : 'base 100, $', function () { return ths().then(function () { return trOf(k, f); }); });
+    }); });
+    FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k;
       add('Precio · ' + FAMN[f], 'p:' + k, k + (f === 'usd' ? ' · precio MEP' : ' · precio'), f === 'usd' ? 'US$' : '$', function () { return ths().then(function () { var x = window.THS.px(k); return x && x.p ? x.p.map(function (p) { return [p[0], p[1]]; }) : []; }); });
     }); });
+  }
+  function flowsOf(k, f) { // [[día ex, monto por 100 VN originales]]: los pagos del bono, también los ya hechos
+    var fl = []; try { if (f === 'usd') { var b = typeof B !== 'undefined' ? B.filter(function (x) { return x.k === k; })[0] : null; if (b) fl = bxFullFlows(b); } else if (typeof X !== 'undefined' && X.paidFlows && X.INST && X.INST[k]) fl = X.paidFlows(k); } catch (e) { fl = []; }
+    return (fl || []).filter(function (q) { return q[1] > 0; }).map(function (q) { return [bxExDay(q[0]), q[1]]; });
+  }
+  function trOf(k, f) { // total return: el precio más los cobros, reinvertidos en el mismo bono el día ex (base 100 al primer dato)
+    var x = window.THS.px(k), P = x && x.p ? x.p.filter(function (q) { return q[1] > 0; }) : []; if (P.length < 2) return [];
+    var FL = flowsOf(k, f), out = [[P[0][0], 100]], ix = 100;
+    for (var i = 1; i < P.length; i++) { var d = 0; FL.forEach(function (q) { if (q[0] > P[i - 1][0] && q[0] <= P[i][0]) d += q[1]; }); var r = (P[i][1] + d) / P[i - 1][1]; if (!(r > 0.5 && r < 1.5)) r = 1; /* un precio mal cargado no rompe el índice */ ix *= r; out.push([P[i][0], ix]); }
+    return out;
+  }
+  var EMS = false;
+  function ytm(fl, s, P) { // TIR efectiva anual (act/365) y duration modificada de flujos [[día, monto]] posteriores a s, con precio P
+    var pv = function (y) { var v = 0; fl.forEach(function (q) { v += q[1] / Math.pow(1 + y, (q[0] - s) / 365); }); return v; }, lo = -0.5, hi = 3;
+    if (!fl.length || !(P > 0) || pv(lo) < P || pv(hi) > P) return null;
+    for (var n = 0; n < 60; n++) { var m = (lo + hi) / 2; if (pv(m) > P) lo = m; else hi = m; } var y = (lo + hi) / 2, mc = 0;
+    fl.forEach(function (q) { var u = (q[0] - s) / 365; mc += u * q[1] / Math.pow(1 + y, u); }); return { y: y, md: mc / P / (1 + y) };
+  }
+  function addEmis() { // por empresa: la TIR de sus ONs en dólares, ponderada por lo que queda en circulación por la duration
+    if (EMS) return Promise.resolve(); return Promise.all([J('data/ons.json'), J('data/ons_emisores.json'), J('data/ons_vn.json')]).then(function (r) { if (EMS) return; EMS = true;
+      var ON = r[0].on || {}, EN = r[1] || {}, VN = (r[2] && r[2].t) || {}, BY = {};
+      Object.keys(ON).forEach(function (k) { var o = ON[k]; if (o.t !== 'usd' || !o.fl || !EN[k] || !VN[k]) return; (BY[EN[k]] = BY[EN[k]] || []).push(k); });
+      Object.keys(BY).sort().forEach(function (em) { var ks = BY[em];
+        add('Empresas · TIR de sus ONs en US$', 'e:' + em, em + ' · TIR de sus ONs (' + ks.length + ')', '% USD', function () { return vol().then(function (D) {
+          var A = {}; ks.forEach(function (k) { var o = ON[k], F = (o.fp || []).concat(o.fl).map(function (q) { return [bxDayNum(q[0]), +q[1], +q[2]]; }).sort(function (a, b) { return a[0] - b[0]; }), px = volC(D, k + 'D'), out = +VN[k][1] || +VN[k][0] || 0;
+            Object.keys(px).forEach(function (ds) { var t = bxDayNum(ds), s = t + 1, fut = F.filter(function (q) { return q[0] > s; }); if (!fut.length) return; var am = 0; F.forEach(function (q) { if (q[0] <= t) am += q[1] - q[2]; });
+              var z = ytm(fut.map(function (q) { return [q[0], q[1]]; }), s, px[ds]); if (!z || z.y < -0.05 || z.y > 0.6 || !(z.md > 0)) return; var w = out * Math.max(0, 1 - am / 100) * z.md; if (!(w > 0)) return;
+              var a = A[t] || (A[t] = [0, 0]); a[0] += w * z.y; a[1] += w; }); });
+          return Object.keys(A).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return [t, A[t][0] / A[t][1] * 100]; }); }); });
+      }); }).catch(function () {});
   }
   var SPLP = null;
   function spl() { // splits: la misma regla que la pestaña Acciones (data/acciones/saltos.json: saltos que son un múltiplo casi exacto; si se revierte al día siguiente, es una rueda mala)
@@ -19164,7 +19205,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       (L || []).forEach(function (x) { add('BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, x.n + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); }); });
     }).catch(function () {});
   }
-  function ready(cb) { addBonos(); Promise.all([addAcc(), addBcra()]).then(function () { opts(); cb && cb(); }); }
+  function ready(cb) { addBonos(); Promise.all([addAcc(), addBcra(), addEmis()]).then(function () { opts(); cb && cb(); }); }
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
