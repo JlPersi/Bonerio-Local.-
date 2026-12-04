@@ -5506,6 +5506,10 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   }, pick: function (k) { // abre el detalle de un bono (lo usa la tarjeta Volumen inusual del Inicio)
     ST.view = 'bono'; ST.fam = 'all'; ST.ex = [k]; ST.w = 20; ST.sel = k; var go = function () { render(); var dt = document.getElementById('vlDet'); if (dt) setTimeout(function () { dt.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); };
     if (D) go(); else { RQ.push(function () { ST.sel = k; go(); }); load(); }
+  }, fam: function (cb) { // monto operado por familia y rueda, en pesos (24 hs, las especies en dólares al MEP o al CCL implícito): lo usa el Graficador; sin la rueda de hoy, que va incompleta
+    window.VOLX.raw(function (d) { if (!d) { cb(null); return; } try { if (!T || !MEP || !DATES || DATES[0] !== D.dates[0] || DATES.length < D.dates.length) build(); var nd = D.dates.length, out = {}, t;
+      for (t in T) { var o = T[t]; if (o.acc) continue; var f = meta(t, o.s).fam, fx = o.s === 'D' ? MEP : o.s === 'C' ? CCL : null, a = out[f] || (out[f] = new Float64Array(nd)); for (var i = 0; i < nd; i++) a[i] += fx ? o.E[i] * fx[i] : o.E[i]; }
+      cb({ dates: D.dates.slice(), fam: out, names: FAMS, ord: FORD }); } catch (e) { console.error('volumen por familia', e); cb(null); } });
   }, raw: function (cb) { // la serie tal cual (la usa la pestaña Dólar), o null si no se pudo leer
     if (D) { cb(D); return; } if (err) { cb(null); return; } RQ.push(cb); load();
   }, day: function (cb) { // la última rueda (la de hoy en vivo si ya empezó) por bono, en pesos, contra su promedio de 20 ruedas: la usa el botón flotante de volumen
@@ -19077,7 +19081,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
    ['Mercados', 'SP500', 'S&P 500', ''], ['Mercados', 'NASDAQCOM', 'Nasdaq Composite', ''], ['Mercados', 'VIXCLS', 'VIX', ''], ['Mercados', 'DCOILWTICO', 'Petróleo WTI', 'US$'], ['Mercados', 'DCOILBRENTEU', 'Petróleo Brent', 'US$']
   ].forEach(function (x) { add('EEUU · ' + x[0], 'us:' + x[1], x[2], x[3], function () { return fr(x[1], x[4]); }); });
 
-  var BONOS = false, ACCS = false;
+  var BONOS = false, ACCS = false, VOLS = false;
   var FAMN = { usd: 'Bonos en dólares', cer: 'Bonos CER', tamar: 'Bonos TAMAR', fija: 'Lecaps y Boncaps', dual: 'Duales', dl: 'Dólar linked' };
   function addBonos() { // TIR y precio de cada bono, con el mismo motor que Tasas por bono
     if (BONOS || !window.THS) return; BONOS = true;
@@ -19172,8 +19176,8 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     ['GGAL y YPFD en dólares', [{ a: 'u:GGAL', ax: 'l' }, { a: 'u:YPFD', ax: 'l' }], '2a', 'b100'],
     ['AL30 contra GD30 (precio)', [{ a: 'p:AL30', op: '/', b: 'p:GD30', ax: 'l' }], '1a']
   ];
-  var SECS = [['', 'Todas'], ['ar', 'Macro Argentina'], ['bcra', 'BCRA'], ['bon', 'Bonos'], ['on', 'ONs por empresa'], ['acc', 'Acciones'], ['us', 'EEUU y mundo']];
-  function secOf(g) { return /^EEUU/.test(g) ? 'us' : /^BCRA/.test(g) ? 'bcra' : /^(TIR|Precio|Total return|Forward) ·/.test(g) ? 'bon' : /^Empresas/.test(g) ? 'on' : /^Acciones/.test(g) ? 'acc' : 'ar'; }
+  var SECS = [['', 'Todas'], ['ar', 'Macro Argentina'], ['bcra', 'BCRA'], ['bon', 'Bonos'], ['vol', 'Volumen'], ['on', 'ONs por empresa'], ['acc', 'Acciones'], ['us', 'EEUU y mundo']];
+  function secOf(g) { return /^EEUU/.test(g) ? 'us' : /^BCRA/.test(g) ? 'bcra' : /^Volumen ·/.test(g) ? 'vol' : /^(TIR|Precio|Total return|Forward) ·/.test(g) ? 'bon' : /^Empresas/.test(g) ? 'on' : /^Acciones/.test(g) ? 'acc' : 'ar'; }
   root.innerHTML = '<div class="card sx" id="gfxC"><div class="sxh" style="flex-wrap:nowrap;align-items:center;margin-bottom:6px"><div style="min-width:0"><p class="qh" style="margin:0">Graficador</p></div><div class="sxb" data-html2canvas-ignore="true">' +
     '<button class="icon-btn" id="gfxLink" title="Copiar el link de este gráfico">' + ICL + '</button><button class="icon-btn" id="gfxX" title="Bajar los datos del gráfico en Excel">' + ICX + '</button><button class="icon-btn" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'gfxC\', \'Bonerio_Graficador\')" title="Descargar en HD">' + ICD + '</button></div></div>' +
     '<p class="qs" style="margin:0 0 14px">Cualquier serie contra cualquier otra: TIR y precio de cada bono, acciones en pesos y en dólares, dólar, tasas, riesgo país y spreads internacionales. Cada una va al eje que elijas, y se pueden dividir o restar dos series (ratios y spreads).</p>' +
@@ -19255,7 +19259,16 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       (L || []).forEach(function (x) { add('BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, String(x.n).replace(/\.\s*$/, '') + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); }); });
     }).catch(function () {});
   }
-  function ready(cb) { addBonos(); Promise.all([addAcc(), addBcra(), addEmis()]).then(function () { opts(); cb && cb(); }); }
+  var VFP = null, vfam = function () { return VFP || (VFP = new Promise(function (ok, ko) { if (!window.VOLX || !window.VOLX.fam) return ko(new Error('sin volumen')); window.VOLX.fam(function (r) { if (r) ok(r); else { VFP = null; ko(new Error('sin volumen')); } }); })); };
+  function addVol() { // volumen diario por familia: el monto y su parte del total (sirve para ver, por ejemplo, cómo opera la curva CER alrededor del dato de inflación)
+    if (VOLS) return; VOLS = true; var FN = { fija: 'Tasa fija', cer: 'CER', tamar: 'TAMAR', dl: 'Dólar linked', dual: 'Duales', bonar: 'Bonares (ley local)', glob: 'Globales (ley NY)', bop: 'Bopreal', on: 'Obligaciones negociables', pv: 'Bonos provinciales' };
+    var ser = function (f, pct) { return function () { return vfam().then(function (V) { var tot = function (i) { var z = 0; Object.keys(V.fam).forEach(function (g) { z += V.fam[g][i]; }); return z; }, a = f === 'tot' ? null : V.fam[f], o = []; if (f !== 'tot' && !a) return o;
+      V.dates.forEach(function (ds, i) { var T0 = tot(i); if (!(T0 > 0)) return; var v = f === 'tot' ? T0 : a[i]; o.push([bxDayNum(ds), pct ? v / T0 * 100 : v / 1e6]); }); return o; }); }; };
+    add('Volumen · monto operado', 'vf:tot', 'Volumen · total bonos y ONs', 'millones de $', ser('tot'));
+    Object.keys(FN).forEach(function (f) { add('Volumen · monto operado', 'vf:' + f, 'Volumen · ' + FN[f], 'millones de $', ser(f)); });
+    Object.keys(FN).forEach(function (f) { add('Volumen · parte del total', 'vs:' + f, 'Volumen · ' + FN[f] + ' (% del total)', '% del volumen', ser(f, 1)); });
+  }
+  function ready(cb) { addBonos(); addVol(); Promise.all([addAcc(), addBcra(), addEmis()]).then(function () { opts(); cb && cb(); }); }
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
