@@ -19146,7 +19146,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
         add('Acciones en dólares CCL', 'u:' + tk, tk + ' · US$ CCL', 'US$', function () { return Promise.all([raw(), CAT['m:ccla'].ld()]).then(function (r) { return div(r[0], r[1], function (x, y) { return x / y; }); }); });
       }); }).catch(function () {});
   }
-  function load(id) { var c = CAT[id]; if (!c) return Promise.resolve(null); return SER[id] || (SER[id] = c.ld().then(function (a) { return a.sort(function (x, y) { return x[0] - y[0]; }); }).catch(function (e) { console.error('gfx', id, e); delete SER[id]; return null; })); }
+  function load(id) { var c = CAT[id]; if (!c) return Promise.resolve(null); return SER[id] || (SER[id] = c.ld().then(function (a) { if (c.mo) a = a.map(function (p) { var w = new Date(p[0] * 864e5).getUTCDay(); return w === 6 ? [p[0] + 2, p[1]] : w === 0 ? [p[0] + 1, p[1]] : p; }); /* las mensuales fechadas en fin de semana pasan al lunes (el gráfico va en días hábiles) */ return a.sort(function (x, y) { return x[0] - y[0]; }); }).catch(function (e) { console.error('gfx', id, e); delete SER[id]; return null; })); }
   var OPN = { '/': '÷', '-': '−', b: 'β móvil contra', e: 'residuo propio contra' };
   function betaOf(P, op) { // regresión móvil de los cambios diarios de A contra los de B (60 ruedas): β, o el residuo acumulado (lo que B no explica)
     var W = 60, d = [], out = [], e = 0, bp = null; for (var i = 1; i < P.length; i++) d.push([P[i][0], P[i][1][0] - P[i - 1][1][0], P[i][1][1] - P[i - 1][1][1]]);
@@ -19217,7 +19217,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     Promise.all(ST.s.map(serie).concat([dfId ? load(dfId) : null])).then(function (R) {
       if (tok !== TOK) return; var DF = R.pop();
       if (dfId && DF && DF.length) { var lastI = DF[DF.length - 1][1], at = function (t) { var lo = 0, hi = DF.length - 1, r = -1; while (lo <= hi) { var m = (lo + hi) >> 1; if (DF[m][0] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r >= 0 && t - DF[r][0] <= 45 ? DF[r][1] : null; }; /* deflactor: el último dato del índice hasta ese día */
-        R = R.map(function (a, i) { if (!a || !pesoU(unitOf0(ST.s[i]))) return a; return a.map(function (p) { var I = at(p[0]); return I > 0 ? [p[0], ST.df === 'real' ? p[1] * lastI / I : p[1] / I] : null; }).filter(Boolean); }); }
+        R = R.map(function (a, i) { if (!a || !pesoU(unitOf0(ST.s[i]))) return a; var mo = CAT[ST.s[i].a] && CAT[ST.s[i].a].mo, lag = mo ? (ST.df === 'real' || ST.df === 'uva' ? 61 : 15) : 0; /* una serie mensual (fechada el 1.º) se compara con el índice que ya incorpora la inflación de ese mes: el CER la suma con unos 45 días de rezago */ return a.map(function (p) { var I = at(p[0] + lag); return I > 0 ? [p[0], ST.df === 'real' ? p[1] * lastI / I : p[1] / I] : null; }).filter(Boolean); }); }
       var last = -1e9; R.forEach(function (a) { if (a && a.length) last = Math.max(last, a[a.length - 1][0]); });
       var t0 = startOf(last), days = {};
       R.forEach(function (a) { (a || []).forEach(function (p) { if (p[0] >= t0) days[p[0]] = 1; }); });
@@ -19262,7 +19262,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   function addBcra() { // todas las series de la API del BCRA (data/bcra, scripts/save_bcra.py), por categoría
     if (BCR) return Promise.resolve(); return J('data/bcra/index.json').then(function (L) { if (BCR) return; BCR = true;
       var uu = function (u) { u = String(u || ''); return /porcent|%/i.test(u) ? '%' : /millones de d[oó]lares/i.test(u) ? 'US$ M' : /millones de pesos/i.test(u) ? '$ M' : /d[oó]lar/i.test(u) ? 'US$' : /pesos/i.test(u) ? '$' : /[íi]ndice/i.test(u) ? '' : u.replace(/^en /i, '').slice(0, 18); };
-      (L || []).forEach(function (x) { add('BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, String(x.n).replace(/\.\s*$/, '') + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); }); });
+      (L || []).forEach(function (x) { add('BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, String(x.n).replace(/\.\s*$/, '') + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); });  if (x.p === 'M' && CAT['b:' + x.id]) CAT['b:' + x.id].mo = 1; });
     }).catch(function () {});
   }
   var VFP = null, vfam = function () { return VFP || (VFP = new Promise(function (ok, ko) { if (!window.VOLX || !window.VOLX.fam) return ko(new Error('sin volumen')); window.VOLX.fam(function (r) { if (r) ok(r); else { VFP = null; ko(new Error('sin volumen')); } }); })); };
@@ -19275,7 +19275,11 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     Object.keys(FN).forEach(function (f) { add('Volumen · monto operado', 'vf:' + f, 'Volumen · ' + FN[f], 'millones de $', ser(f)); });
     Object.keys(FN).forEach(function (f) { add('Volumen · parte del total', 'vs:' + f, 'Volumen · ' + FN[f] + ' (% del total)', '% del volumen', ser(f, 1)); });
   }
-  function ready(cb) { addBonos(); addVol(); Promise.all([addAcc(), addBcra(), addEmis()]).then(function () { opts(); cb && cb(); }); }
+  var SALS = false; function addSal() { // salarios (INDEC y RIPTE, data/salarios.json de scripts/save_salarios.py): mensuales y en pesos, para verlos en términos reales con «Medir en»
+    if (SALS) return Promise.resolve(); return J('data/salarios.json').then(function (o) { if (SALS) return; SALS = true; var S = (o && o.s) || {};
+      Object.keys(S).forEach(function (k) { var x = S[k]; add('Salarios', 'sal:' + k, x.n + ' (mensual)', x.u, function () { return Promise.resolve((x.d || []).map(function (r) { return [bxDayNum(r[0]), +r[1]]; })); }); CAT['sal:' + k].mo = 1; }); }).catch(function () { SALS = true; });
+  }
+  function ready(cb) { addBonos(); addVol(); Promise.all([addAcc(), addBcra(), addEmis(), addSal()]).then(function () { opts(); cb && cb(); }); }
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
