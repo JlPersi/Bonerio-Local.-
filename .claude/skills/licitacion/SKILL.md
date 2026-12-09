@@ -19,7 +19,7 @@ En `licitaciones.html`:
 
 - `LLAM["AAAA-MM-DD"]` (clave = fecha de licitación): un objeto por instrumento, en el orden del comunicado: `{t, f, k, ve}`.
   - `t` ticker; `f` familia: `fija`, `cer`, `tamar`, `dl` o `dual`; `k` texto ("Lecap", "Boncap", "Boncer cero", "Bono TAMAR", "Dollar linked", "Dual CER / TAMAR", "Dual TAMAR / dólar linked"); `ve` vencimiento `dd/mm/aaaa`.
-  - Si el ticker ya está en `data/flujos_pesos.csv` es reapertura; si no, es instrumento nuevo y hay que darlo de alta (punto 4).
+  - Si el ticker ya está en `data/flujos_pesos.csv` es reapertura; si no, es instrumento nuevo: darlo de alta (punto 4) recién con el resultado, no con el llamado (con precio de emisión 100 aparece como si cotizara y los gráficos lo marcan como reapertura).
 - Si el cronograma cambió (fechas corridas), corregir `CAL`.
 
 ## 3. Resultado (script: segundos)
