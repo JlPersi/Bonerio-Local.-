@@ -16,13 +16,14 @@ const exe = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/google-chro
       const it = id => Array.from(document.querySelectorAll('#' + id + ' .it')).map(x => ({ tag: (x.querySelector('.tg') || {}).textContent || '', t: (x.querySelector('b') || {}).textContent || '', d: x.getAttribute('title') || '' }));
       const v = document.getElementById('hmVOLb'), o = document.getElementById('hmOPPb');
       const listo = !!(window.VOLX && window.VOLX.spk) && o && !/Calculando/.test(o.textContent) && v && !/Calculando|Cargando/.test(v.textContent);
-      return { listo, opp: it('hmOPPb'), vol: it('hmVOLb') };
+      let raw = null; try { raw = window.HMSIGF ? window.HMSIGF() : null; } catch (e) { raw = null; } // los datos crudos, para las alertas con umbral propio (volx, fwdz, rotx)
+      return { listo, opp: it('hmOPPb'), vol: it('hmVOLb'), raw };
     });
     let r = null; const t0 = Date.now();
     while (Date.now() - t0 < 90000) { await p.waitForTimeout(5000); r = await leer(); if (r.listo && Date.now() - t0 > 25000) break; } // los forwards y las rotaciones llegan unos segundos después del volumen
     // la lista completa de Oportunidades (plegada muestra solo algunas)
     await p.evaluate(() => { const x = document.querySelector('#hmOPP [data-opx]'); if (x && /Ver las/.test(x.textContent)) x.click(); });
     await p.waitForTimeout(800); r = await leer();
-    process.stdout.write(JSON.stringify({ ts: new Date().toISOString(), listo: r.listo, opp: r.opp, vol: r.vol }));
+    process.stdout.write(JSON.stringify({ ts: new Date().toISOString(), listo: r.listo, opp: r.opp, vol: r.vol, raw: r.raw }));
   } finally { await b.close(); }
 })().catch(e => { console.error(e.message || e); process.exit(1); });
