@@ -19127,6 +19127,8 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
    ['Fed y dólar', 'WALCL', 'Activos de la Fed', 'US$ MM', 'k'], ['Fed y dólar', 'M2SL', 'M2, interanual', '%', 'y'], ['Fed y dólar', 'DTWEXBGS', 'Índice dólar amplio (DXY ponderado por comercio)', ''],
    ['Mercados', 'SP500', 'S&P 500', ''], ['Mercados', 'NASDAQCOM', 'Nasdaq Composite', ''], ['Mercados', 'VIXCLS', 'VIX', ''], ['Mercados', 'DCOILWTICO', 'Petróleo WTI', 'US$'], ['Mercados', 'DCOILBRENTEU', 'Petróleo Brent', 'US$']
   ].forEach(function (x) { add('EEUU · ' + x[0], 'us:' + x[1], x[2], x[3], function () { return fr(x[1], x[4]); }); });
+  [['EMHY', 'EM High Yield (ETF EMHY)'], ['EMB', 'EM bonos en dólares (ETF EMB)'], ['HYG', 'US High Yield (ETF HYG)'], ['LQD', 'US Investment Grade (ETF LQD)'], ['TLT', 'Treasuries 20+ años (ETF TLT)'], ['ARGT', 'Argentina acciones (ETF ARGT)']].forEach(function (x) { /* data/etf: cierre de Yahoo, sin ajustar por dividendos (scripts/save_etfs.py, en fred.yml) */
+    add('EEUU · ETFs', 'etf:' + x[0], x[1], 'US$', function () { return J('data/etf/' + x[0] + '.json').then(function (o) { return (o && o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); }); });
 
   var BONOS = false, ACCS = false, VOLS = false;
   var FAMN = { usd: 'Bonos en dólares', cer: 'Bonos CER', tamar: 'Bonos TAMAR', fija: 'Lecaps y Boncaps', dual: 'Duales', dl: 'Dólar linked' };
@@ -19141,12 +19143,14 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     }); });
     FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k;
       add('Precio · ' + FAMN[f], 'p:' + k, k + (f === 'usd' ? ' · precio MEP' : ' · precio'), f === 'usd' ? 'US$' : '$', function () { return ths().then(function () { var x = window.THS.px(k); return x && x.p ? x.p.map(function (p) { return [p[0], p[1]]; }) : []; }); });
-      if (f === 'usd') add('Precio · ' + FAMN[f], 'pa:' + k, k + ' · precio en pesos', '$', function () { return volJ().then(function (j) { var c = j && j.t && j.t[k] && j.t[k].c; return c ? j.dates.map(function (d, i) { return [bxDayNum(d), c[i]]; }).filter(function (r) { return r[1] > 0; }) : []; }); }); /* el cierre de la especie en pesos (sin pasar por el MEP): para medirlo en UVA o en términos reales */
+      if (f === 'usd') add('Precio · ' + FAMN[f], 'pc:' + k, k + ' · precio cable (CCL)', 'US$', function () { return volS(k + 'C'); }); /* la especie C: el precio en dólares cable */
+      if (f === 'usd') add('Precio · ' + FAMN[f], 'pa:' + k, k + ' · precio en pesos', '$', function () { return volS(k); }); /* el cierre de la especie en pesos (sin pasar por el MEP): para medirlo en UVA o en términos reales */
     }); });
     var tdy = bxToday(); ['fija', 'cer', 'tamar', 'dl'].forEach(function (f) { var L = (G[f] || []).filter(function (o) { return o.mat > tdy; }); for (var i = 0; i + 1 < L.length; i++) (function (a, b) { var lin = f === 'tamar'; /* la forward de cada tramo entre vencimientos seguidos, con la misma cuenta que Forwards */
       add('Forward · ' + FAMN[f], 'fw:' + a + '_' + b, 'Forward ' + a + ' → ' + b, lin ? '% s/TAMAR' : f === 'cer' ? '% real' : f === 'dl' ? '% USD' : '% TEA', function () { return ths().then(function () { var mb = {}, out = []; window.THS.series(b, '', 0).forEach(function (r) { mb[r.t] = r; }); window.THS.series(a, '', 0).forEach(function (ra) { var rb = mb[ra.t]; if (!rb) return; var da = ra.D / 365, db = rb.D / 365; if (!(db - da > 7 / 365)) return; var v = lin ? (rb.m * db - ra.m * da) / (db - da) * 100 : (Math.pow(Math.pow(1 + rb.y, db) / Math.pow(1 + ra.y, da), 1 / (db - da)) - 1) * 100; if (v != null && isFinite(v) && Math.abs(v) < 200) out.push([ra.t, v]); }); return out; }); });
     })(L[i].k, L[i + 1].k); });
   }
+  function volS(t) { return volJ().then(function (j) { var o = j && j.t && j.t[t], x = -1, out = []; if (!o || !o.c) return out; /* i: saltos entre ruedas (la primera, desde el inicio) */ o.c.forEach(function (c, n) { x += n ? o.i[n] : o.i[0] + 1; if (c > 0 && j.dates[x]) out.push([bxDayNum(j.dates[x]), c]); }); return out; }); }
   var VJ = null; function volJ() { return VJ || (VJ = fetch('data/volumen.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { VJ = null; return null; })); }
   function flowsOf(k, f) { // [[día ex, monto por 100 VN originales]]: los pagos del bono, también los ya hechos
     var fl = []; try { if (f === 'usd') { var b = typeof B !== 'undefined' ? B.filter(function (x) { return x.k === k; })[0] : null; if (b) fl = bxFullFlows(b); } else if (window.PSX && window.PSX.paidFlows) fl = window.PSX.paidFlows(k); } /* los bonos en pesos: cupones y amortizaciones de Curva Pesos (antes no se encontraban y el total return quedaba igual al precio) */ catch (e) { fl = []; }
@@ -19222,6 +19226,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   var PRE = [
     ['Riesgo país y CCL', [{ a: 'm:rp', ax: 'l' }, { a: 'm:ccl', ax: 'r' }], '1a'],
     ['Riesgo país contra EM High Yield', [{ a: 'm:rp', ax: 'l' }, { a: 'f:BAMLEMHBHYCRPIOAS', ax: 'r' }], '2a'],
+    ['GD35 contra EM High Yield (ETF)', [{ a: 'pc:GD35', ax: 'l' }, { a: 'etf:EMHY', ax: 'r' }], 'ytd'],
     ['GD35 menos el Treasury 10 años', [{ a: 'y:GD35', op: '-', b: 'm:ust10', ax: 'l' }, { a: 'm:rp', ax: 'r' }], '1a'],
     ['Caución, plazo fijo y TAMAR', [{ a: 'm:cau', ax: 'l' }, { a: 'm:pf', ax: 'l' }, { a: 'm:tamar', ax: 'l' }], '1a'],
     ['Brecha y canje', [{ a: 'm:brecha', ax: 'l' }, { a: 'm:canje', ax: 'r' }], '2a'],
