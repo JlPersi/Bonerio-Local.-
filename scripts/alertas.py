@@ -21,7 +21,11 @@ Métricas (columna metrica):
   volumen   nominales operados hoy de una especie
   volinusual    señales de la tarjeta «Volumen inusual» del Inicio (hoy a esta hora y la última rueda cerrada)
   oportunidades señales de la tarjeta «Oportunidades que detecta la página»
-Las dos últimas no tienen valor: avisan cada señal nueva y siguen activas. Las señales salen de la página misma (scripts/senales.js, Chrome
+  volx          volumen inusual con el umbral del usuario: un ticker (o el de ticker) opera valor veces o más lo normal (hoy a esta hora,
+                o la última rueda cerrada contra la mediana de 20 ruedas)
+  fwdz          un forward entre vencimientos seguidos (o los que incluyen al bono de ticker) a valor desvíos o más de su promedio
+  rotx          una rotación que conviene (Rotación, con costos) con ventaja de valor % anual o más (o las del bono de ticker)
+volinusual y oportunidades no tienen valor: avisan cada señal nueva y siguen activas. Las señales salen de la página misma (scripts/senales.js, Chrome
 sin pantalla, a lo sumo una vez cada 9 minutos) y lo ya avisado queda en la columna ticker2 de la alerta ({clave de la señal: última fecha vista}).
 MEP, CCL y canje usan el bono de ticker si lo trae (AL30 si no).
 
@@ -41,8 +45,9 @@ SITE = "https://boneriolocal.com.ar"
 NOMBRE = {"precio": "Precio", "var": "Variación del día", "mep": "Dólar MEP", "ccl": "Dólar CCL", "canje": "Canje", "brecha": "Brecha MEP vs. oficial", "ratio": "Ratio", "riesgo": "Riesgo país",
           "oficial": "Dólar oficial", "brechaccl": "Brecha CCL vs. oficial", "tir": "TIR", "tna": "TNA", "paridad": "Paridad", "dur": "Duration", "spread": "Spread de TIR",
           "futuro": "Futuro", "implicita": "Tasa implícita del futuro", "caucion": "Caución", "volumen": "Volumen",
-          "volinusual": "Volumen inusual", "oportunidades": "Oportunidades que detecta la página"}
-SIG = {"volinusual", "oportunidades"}
+          "volinusual": "Volumen inusual", "oportunidades": "Oportunidades que detecta la página",
+          "volx": "Volumen inusual", "fwdz": "Forward fuera de rango", "rotx": "Rotación"}
+SIG = {"volinusual", "oportunidades", "volx", "fwdz", "rotx"}
 PCT = {"var", "canje", "brecha", "brechaccl", "tir", "tna", "paridad", "implicita", "caucion"}
 CON_TK = {"precio", "var", "ratio", "tir", "tna", "paridad", "dur", "spread", "volumen"}
 
@@ -305,6 +310,37 @@ def aviso_senales(a, nuevas, subs):
     return sent
 
 
+def num(v, d=1):
+    return f"{v:,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def propias(a, raw):
+    """Las señales con el umbral de la alerta (volx, fwdz, rotx), armadas con los datos crudos de la página (window.HMSIGF)."""
+    m, th, tk = a["metrica"], a.get("valor"), (a.get("ticker") or "").strip().upper()
+    if th is None or not raw:
+        return []
+    out = []
+    if m == "volx":
+        for x in raw.get("vh") or []:
+            if x.get("r", 0) >= th and (not tk or x["k"] == tk):
+                out.append({"tag": "Hoy", "t": f'{x["k"]}: {num(x["r"])}x lo normal a esta hora', "d": f'$ {num(x["v"] / 1e6, 0)} M operados hoy, contra $ {num(x["n"] / 1e6, 0)} M de promedio hasta esta hora (20 ruedas).'})
+        d = raw.get("vd") or ""
+        for x in raw.get("vs") or []:
+            if x.get("r", 0) >= th and (not tk or x["k"] == tk):
+                out.append({"tag": d[8:10] + "/" + d[5:7] if d else "Última rueda", "t": f'{x["k"]}: {num(x["r"])}x su volumen habitual', "d": f'$ {num(x["v"] / 1e6, 0)} M operados, contra $ {num(x["md"] / 1e6, 0)} M de mediana en las 20 ruedas anteriores.'})
+    elif m == "fwdz":
+        for x in raw.get("fw") or []:
+            if abs(x.get("z", 0)) >= th and (not tk or tk in (x["a"], x["b"])):
+                up = x["z"] > 0
+                out.append({"tag": "Forward", "t": (f'Estirar: de {x["a"]} a {x["b"]}' if up else f'Acortar: de {x["b"]} a {x["a"]}') + f' ({"+" if up else "−"}{num(abs(x["z"]))}σ)',
+                            "d": f'La forward {x["a"]} → {x["b"]} está en {num(x["last"], 2)}%, contra {num(x["mu"], 2)}% de promedio.'})
+    elif m == "rotx":
+        for x in raw.get("rot") or []:
+            if x.get("ann", 0) * 100 >= th and (not tk or tk in (x["a"], x["b"])):
+                out.append({"tag": "Rotación", "t": f'Vender {x["a"]} → comprar {x["b"]}', "d": f'Ventaja neta de {num(x["adv"] * 100, 2)}% en {int(x["H"])} días ({num(x["ann"] * 100)}% anual), después de costos.'})
+    return out
+
+
 def revisar_senales(AS, SUBS):
     S = senales()
     if not S:
@@ -313,13 +349,14 @@ def revisar_senales(AS, SUBS):
     n = 0
     for a in AS:
         m = a["metrica"]
-        L = S.get("vol" if m == "volinusual" else "opp") or []
+        L = propias(a, S.get("raw")) if m in ("volx", "fwdz", "rotx") else S.get("vol" if m == "volinusual" else "opp") or []
         try:
             vistas = json.loads(a.get("ticker2") or "{}")
             if not isinstance(vistas, dict):
                 vistas = {}
         except Exception:
             vistas = {}
+        ult = vistas.pop("_u", None) or []  # los últimos avisos, para la campanita y el Inicio de la página
         lim = (dt.date.today() - dt.timedelta(days=3)).isoformat()  # una señal que vuelve después de 3 días sin verse se avisa de nuevo
         nuevas, ks = [], {}
         for x in L:
@@ -331,10 +368,15 @@ def revisar_senales(AS, SUBS):
                 nuevas.append(x)
         for k in ks:
             vistas[k] = hoy
-        vistas = {k: d for k, d in vistas.items() if d >= (dt.date.today() - dt.timedelta(days=10)).isoformat()}
+        vistas = {k: d for k, d in vistas.items() if isinstance(d, str) and d >= (dt.date.today() - dt.timedelta(days=10)).isoformat()}
+        ahora = dt.datetime.now(dt.timezone.utc).isoformat()
+        if nuevas:
+            ult = ([{"ts": ahora[:16] + "Z", "tag": x["tag"], "t": x["t"], "d": x.get("d") or ""} for x in nuevas[:6]] + ult)[:15]
+        vistas["_u"] = ult
         upd = {"ticker2": json.dumps(vistas, ensure_ascii=False, separators=(",", ":"))}
-        if nuevas and aviso_senales(a, nuevas, SUBS.get(a["user_id"])):
-            upd["disparada_en"] = dt.datetime.now(dt.timezone.utc).isoformat()
+        if nuevas:
+            aviso_senales(a, nuevas, SUBS.get(a["user_id"]))  # aunque no tenga notificaciones ni mail, queda en la página
+            upd["disparada_en"] = ahora
             n += 1
         try:
             sb("alertas?id=eq." + a["id"], upd, "PATCH")
