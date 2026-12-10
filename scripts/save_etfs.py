@@ -9,6 +9,11 @@ T = {"EMHY": "iShares J.P. Morgan EM High Yield Bond", "EMB": "iShares J.P. Morg
 ADR = {"YPF": "YPFD", "GGAL": "GGAL", "BMA": "BMA", "BBAR": "BBAR", "SUPV": "SUPV", "PAM": "PAMP", "CEPU": "CEPU", "TGS": "TGSU2", "TEO": "TECO2",
        "LOMA": "LOMA", "CRESY": "CRES", "IRS": "IRSA", "EDN": "EDN", "VIST": "VIST", "TX": "TXAR"}
 T.update({k: "ADR " + k for k in ADR})
+# futuros de commodities (contrato más cercano, continuo de Yahoo): energía, metales y agro
+FUT = {"BZ=F": "Petróleo Brent (futuro)", "CL=F": "Petróleo WTI (futuro)", "NG=F": "Gas natural Henry Hub (futuro)", "RB=F": "Nafta RBOB (futuro)",
+       "HO=F": "Gasoil / heating oil (futuro)", "GC=F": "Oro (futuro)", "SI=F": "Plata (futuro)", "HG=F": "Cobre (futuro)",
+       "ZS=F": "Soja (futuro)", "ZM=F": "Harina de soja (futuro)", "ZL=F": "Aceite de soja (futuro)", "ZC=F": "Maíz (futuro)", "ZW=F": "Trigo (futuro)"}
+T.update(FUT)
 os.makedirs("data/etf", exist_ok=True)
 ok = 0
 for t, nm in T.items():
@@ -17,7 +22,7 @@ for t, nm in T.items():
         r = [[i.strftime("%Y-%m-%d"), round(float(c), 4)] for i, c in h["Close"].dropna().items()]
         if len(r) < 100:
             print(t, "pocos datos", len(r)); continue
-        json.dump({"t": t, "n": nm, "d": r}, open(f"data/etf/{t.replace('-Y.NYB', 'Y')}.json", "w"), separators=(",", ":"))
+        json.dump({"t": t, "n": nm, "d": r}, open(f"data/etf/{t.replace('-Y.NYB', 'Y').replace('=F', '_F')}.json", "w"), separators=(",", ":"))
         ok += 1; print(t, len(r), r[-1])
     except Exception as e:
         print(t, "error", e)

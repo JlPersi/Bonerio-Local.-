@@ -9,7 +9,7 @@ DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 OUT = os.path.join(DIR, "fred_spreads.json")
 SERIES = ["BAMLEMHBHYCRPIOAS", "BAMLH0A2HYB", "BAMLEMRLCRPILAOAS", "BAMLH0A3HYC"]
 # macro de EEUU para el graficador: data/fred/<id>.json = {"d": [[fecha, valor]]}, en las unidades de FRED (las diarias desde 2000)
-MACRO = ["CPIAUCSL", "CPILFESL", "PCEPILFE", "DFF", "DGS3MO", "DGS5", "DGS30", "T10Y2Y", "T10YIE", "DFII10", "UNRATE", "PAYEMS",
+MACRO = ["CPIAUCSL", "CPILFESL", "PCEPILFE", "DFF", "DGS3MO", "DGS5", "DGS30", "T10Y2Y", "T10YIE", "T5YIE", "T5YIFR", "DFII10", "UNRATE", "PAYEMS",
          "A191RL1Q225SBEA", "INDPRO", "UMCSENT", "WALCL", "M2SL", "DTWEXBGS", "SP500", "NASDAQCOM", "VIXCLS", "DCOILWTICO", "DCOILBRENTEU", "MORTGAGE30US"]
 MDIR = os.path.join(DIR, "fred")
 
