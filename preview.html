@@ -19382,7 +19382,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
             else if (df === 'rusd') { var P = aP && aP(t); m = k === 'usd' ? 1 : fx(aM); if (P > 0 && m > 0) r = v / m * aP.last / P; } /* dólares de hoy: deflactado por el IPC de EEUU */
             return r == null || !isFinite(r) ? null : [t, r]; }).filter(Boolean); }); }
       var last = -1e9; R.forEach(function (a) { if (a && a.length) last = Math.max(last, a[a.length - 1][0]); });
-      var t0 = startOf(last), tV = t0, days = {}; if (ST.an === 'corr' || ST.an === 'vol') t0 = tV - Math.ceil((+ST.w || 60) * 1.6) - 7; /* los cálculos móviles arrancan con datos de antes del rango, así la línea empieza en el primer día */
+      var t0 = startOf(last), tV = t0, days = {}; if (ST.an === 'corr' || ST.an === 'vol') t0 = tV - Math.ceil((+ST.w || 60) * 1.6) - 7; else if (!ST.an && (ST.tr === 'm21' || (+ST.sm > 1 && ST.tr === 'lvl'))) t0 = tV - Math.ceil(((ST.tr === 'm21' ? 21 : 0) + (+ST.sm || 0)) * 1.6) - 10; /* los cálculos móviles arrancan con datos de antes del rango, así la línea empieza en el primer día */
       R.forEach(function (a) { (a || []).forEach(function (p) { if (p[0] >= t0) days[p[0]] = 1; }); });
       var X = Object.keys(days).map(Number).filter(function (t) { var w = new Date(t * 864e5).getUTCDay(); return w !== 0 && w !== 6; }).sort(function (a, b) { return a - b; });
       var al = R.map(function (a) { // alineada con X, repitiendo el último dato hasta 7 días
@@ -19392,6 +19392,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       });
       if (+ST.sm > 1) al = al.map(function (v) { var w = +ST.sm; return v.map(function (x, i) { if (x == null) return null; var z = 0, c = 0; for (var k = Math.max(0, i - w + 1); k <= i; k++) if (v[k] != null) { z += v[k]; c++; } return c ? z / c : null; }); }); /* suavizado: promedio móvil de las últimas N ruedas */
       var tB = ST.b0 ? bxDayNum(ST.b0) : null, tr = al.map(function (v, si) { if (ST.tr === 'm21') { var rt = /%|pb|pp/.test(unitOf(ST.s[si])); return v.map(function (x, i) { var p = i >= 21 ? v[i - 21] : null; return x == null || p == null ? null : rt ? x - p : p > 0 ? (x / p - 1) * 100 : null; }); } var b = null, i; if (tB != null) for (i = 0; i < v.length; i++) if (X[i] >= tB && v[i] != null) { b = v[i]; break; } if (b == null) for (i = 0; i < v.length; i++) if (v[i] != null) { b = v[i]; break; } if (ST.tr === 'lvl' || b == null || !b) return v; return v.map(function (x) { return x == null ? null : ST.tr === 'b100' ? x / b * 100 : (x / b - 1) * 100; }); });
+      if (!ST.an && t0 < tV) { var c0 = 0; while (c0 < X.length - 1 && X[c0] < tV) c0++; X = X.slice(c0); al = al.map(function (v) { return v.slice(c0); }); tr = tr.map(function (v) { return v.slice(c0); }); } /* la Var. 1 mes y el suavizado se calculan con datos de antes del rango y después se corta */
       ROWS = { X: X, al: al, tr: tr };
       if (ST.an) { anDraw(X, al, tok, tV); return; }
       var tx = getComputedStyle(document.body).getPropertyValue('--mu').trim() || '#a1a1aa', bd = getComputedStyle(document.body).getPropertyValue('--bd').trim() || '#27272a';
