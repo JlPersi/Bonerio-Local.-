@@ -19284,28 +19284,29 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       : a === 'sc' ? '<label>Puntos' + seg('gfxScm', [['', 'Niveles'], ['d', 'Cambios diarios']], ST.scm || '') + '</label>'
       : a === 'ev' ? '<label>Eventos<select id="gfxEv" style="min-width:200px">' + Object.keys(EVN).map(function (x) { return '<option value="' + x + '"' + ((ST.ev || 'ipc') === x ? ' selected' : '') + '>' + EVN[x] + '</option>'; }).join('') + '</select></label><label>Ruedas antes y después' + seg('gfxEw', [[5, '5'], [10, '10'], [20, '20']], ST.evw || 10) + '</label>' + ((ST.ev || 'ipc') === 'own' ? '<label>Fechas<input id="gfxEd" placeholder="15/12/2026, 14/01/2027" value="' + esc(ST.evd || '') + '" style="min-width:230px;height:38px;box-sizing:border-box"></label>' : '') : '';
   }
-  function anDraw(X, al, tok) {
+  function anDraw(X, al, tok, tV) {
     var tx = getComputedStyle(document.body).getPropertyValue('--mu').trim() || '#a1a1aa', bd = getComputedStyle(document.body).getPropertyValue('--bd').trim() || '#27272a', a = ST.an, S = ST.s, W = +ST.w || 60;
     var base = function (type, labels, ds, yT, extra) { var cfg = { type: type, data: labels ? { labels: labels, datasets: ds } : { datasets: ds }, options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: type === 'scatter' ? { mode: 'nearest', intersect: true } : { mode: 'index', intersect: false },
       plugins: { legend: { labels: { color: tx, usePointStyle: true, pointStyle: type === 'bar' ? 'rect' : 'line' } }, tooltip: { callbacks: {} } },
       scales: { x: { ticks: { color: tx, maxTicksLimit: root.clientWidth < 560 ? 5 : 11, maxRotation: 0, autoSkip: true }, grid: { display: false } }, y: { ticks: { color: tx, callback: function (v) { return nf(v, dec(v)); } }, grid: { color: bd }, border: { display: false }, title: { display: !!yT, text: yT, color: tx } } } } };
       if (extra) extra(cfg); if (CH) CH.destroy(); CH = new Chart($('gfxCv').getContext('2d'), cfg); };
-    var L = function (s, i, data, ex) { return Object.assign({ label: nameOf(s), data: data, borderColor: COL[i % COL.length], backgroundColor: COL[i % COL.length], borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, spanGaps: true }, ex || {}); };
-    var lab = X.map(function (t) { return dlab(t, true); }), dtT = function (c) { c.options.plugins.tooltip.callbacks.title = function (it) { return it.length ? dfull(X[it[0].dataIndex]) : ''; }; c.options.plugins.decimation = { enabled: X.length > 400, algorithm: 'lttb', samples: 600 }; };
+    var L = function (s, i, data, ex) { return Object.assign({ label: nameOf(s), data: data, borderColor: COL[i % COL.length], backgroundColor: COL[i % COL.length], borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, spanGaps: true, fill: false }, ex || {}); };
+    var lab = X.map(function (t) { return dlab(t, true); }), dtT = function (c, off) { off = off || 0; c.options.plugins.tooltip.callbacks.title = function (it) { return it.length ? dfull(X[it[0].dataIndex + off]) : ''; }; c.options.plugins.decimation = { enabled: X.length > 400, algorithm: 'lttb', samples: 600 }; };
     var kp = function (h) { $('gfxK').innerHTML = h; }, nt = function (h) { $('gfxN').innerHTML = h; }, card = function (t, v, s, c) { return '<div><span' + (c ? ' style="color:' + c + '"' : '') + '>' + esc(t) + '</span><b>' + v + '</b><span>' + s + '</span></div>'; };
-    var C = S.map(function (s, i) { return chgs(s, al[i]); }), rng = X.length ? 'Del ' + dfull(X[0]) + ' al ' + dfull(X[X.length - 1]) + '. ' : '';
+    var i0 = 0; if (tV != null) while (i0 < X.length - 1 && X[i0] < tV) i0++; /* el primer día del rango (antes, solo los datos para arrancar las ventanas móviles) */
+    var C = S.map(function (s, i) { return chgs(s, al[i]); }), rng = X.length ? 'Del ' + dfull(X[i0]) + ' al ' + dfull(X[X.length - 1]) + '. ' : '';
     if (a === 'corr') {
       if (S.length < 2) { base('line', lab, [], ''); nt('Agregá al menos dos series: la primera es la referencia y se calcula la correlación de cada una de las otras contra ella.'); kp(''); return; }
-      var ds = [], ks = '';
+      var ds = [], ks = '', Cv = C.map(function (a) { return a.slice(i0); });
       S.forEach(function (s, i) { if (!i) return; var o = new Array(X.length).fill(null); for (var j = W; j < X.length; j++) { var xs = [], ys = []; for (var q = j - W + 1; q <= j; q++) if (C[0][q] != null && C[i][q] != null) { xs.push(C[0][q]); ys.push(C[i][q]); } if (xs.length >= W * 0.6) { var g = reg(xs, ys); if (g) o[j] = g.r; } } ds.push(L(s, i, o));
-        var g2 = reg(C[0], C[i]); ks += card(nameOf(s), g2 ? nf(g2.r, 2) : '—', 'Correlación en todo el rango' + (g2 ? ' · β ' + nf(g2.b, 2) + ' (' + (isRt(s) ? rUnit(s) : '%') + ' por cada ' + (isRt(S[0]) ? '1 ' + rUnit(S[0]) : '1%') + ' de ' + esc(nameOf(S[0])) + ') · ' + nf(g2.n, 0) + ' ruedas' : ''), COL[i % COL.length]); });
-      base('line', lab, ds, 'correlación', function (c) { dtT(c); c.options.scales.y.min = -1; c.options.scales.y.max = 1; });
+        var g2 = reg(Cv[0], Cv[i]); ks += card(nameOf(s), g2 ? nf(g2.r, 2) : '—', 'Correlación en todo el rango' + (g2 ? ' · β ' + nf(g2.b, 2) + ' (' + (isRt(s) ? rUnit(s) : '%') + ' por cada ' + (isRt(S[0]) ? '1 ' + rUnit(S[0]) : '1%') + ' de ' + esc(nameOf(S[0])) + ') · ' + nf(g2.n, 0) + ' ruedas' : ''), COL[i % COL.length]); });
+      base('line', lab.slice(i0), ds.map(function (d) { d.data = d.data.slice(i0); return d; }), 'correlación', function (c) { dtT(c, i0); var mn = 1; ds.forEach(function (d) { d.data.forEach(function (v) { if (v != null && v < mn) mn = v; }); }); c.options.scales.y.min = Math.max(-1, Math.min(0, Math.floor(mn * 5) / 5)); c.options.scales.y.max = 1; });
       nt(rng + 'Correlación de los cambios diarios de cada serie contra <b>' + esc(nameOf(S[0])) + '</b>, en ventanas de ' + W + ' ruedas (en las tasas y spreads, la diferencia diaria; en el resto, la variación %). Cerca de 1 se mueven juntas, cerca de 0 no tienen relación y cerca de −1 van al revés. <button type="button" class="act" id="gfxAll" style="font-size:12px;padding:4px 10px;margin-left:6px">β y correlación de todos los bonos y ONs contra ' + esc(nameOf(S[0])) + '</button>');
       kp(ks); return;
     }
     if (a === 'vol') {
       var ds2 = S.map(function (s, i) { var o = new Array(X.length).fill(null); for (var j = W; j < X.length; j++) { var v = []; for (var q = j - W + 1; q <= j; q++) if (C[i][q] != null) v.push(C[i][q]); if (v.length >= W * 0.6) { var m = v.reduce(function (z, x) { return z + x; }, 0) / v.length, sd = Math.sqrt(v.reduce(function (z, x) { return z + (x - m) * (x - m); }, 0) / (v.length - 1)) * Math.sqrt(252); o[j] = isRt(s) ? sd : sd * 100; } } return L(s, i, o); });
-      base('line', lab, ds2, 'anualizada', dtT);
+      ds2.forEach(function (d) { d.data = d.data.slice(i0); }); base('line', lab.slice(i0), ds2, 'anualizada', function (c) { dtT(c, i0); });
       nt(rng + 'Volatilidad anualizada de los cambios diarios en ventanas de ' + W + ' ruedas: en %, o en pp / pb para las tasas y los spreads.');
       kp(S.map(function (s, i) { var v = ds2[i].data.filter(function (x) { return x != null; }); if (!v.length) return ''; var l = v[v.length - 1]; return card(nameOf(s), nf(l, 1) + ' ' + rUnit(s), 'Hoy · prom. ' + nf(v.reduce(function (z, x) { return z + x; }, 0) / v.length, 1) + ' · máx ' + nf(Math.max.apply(null, v), 1), COL[i % COL.length]); }).join('')); return;
     }
@@ -19381,7 +19382,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
             else if (df === 'rusd') { var P = aP && aP(t); m = k === 'usd' ? 1 : fx(aM); if (P > 0 && m > 0) r = v / m * aP.last / P; } /* dólares de hoy: deflactado por el IPC de EEUU */
             return r == null || !isFinite(r) ? null : [t, r]; }).filter(Boolean); }); }
       var last = -1e9; R.forEach(function (a) { if (a && a.length) last = Math.max(last, a[a.length - 1][0]); });
-      var t0 = startOf(last), days = {};
+      var t0 = startOf(last), tV = t0, days = {}; if (ST.an === 'corr' || ST.an === 'vol') t0 = tV - Math.ceil((+ST.w || 60) * 1.6) - 7; /* los cálculos móviles arrancan con datos de antes del rango, así la línea empieza en el primer día */
       R.forEach(function (a) { (a || []).forEach(function (p) { if (p[0] >= t0) days[p[0]] = 1; }); });
       var X = Object.keys(days).map(Number).filter(function (t) { var w = new Date(t * 864e5).getUTCDay(); return w !== 0 && w !== 6; }).sort(function (a, b) { return a - b; });
       var al = R.map(function (a) { // alineada con X, repitiendo el último dato hasta 7 días
@@ -19392,7 +19393,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       if (+ST.sm > 1) al = al.map(function (v) { var w = +ST.sm; return v.map(function (x, i) { if (x == null) return null; var z = 0, c = 0; for (var k = Math.max(0, i - w + 1); k <= i; k++) if (v[k] != null) { z += v[k]; c++; } return c ? z / c : null; }); }); /* suavizado: promedio móvil de las últimas N ruedas */
       var tB = ST.b0 ? bxDayNum(ST.b0) : null, tr = al.map(function (v, si) { if (ST.tr === 'm21') { var rt = /%|pb|pp/.test(unitOf(ST.s[si])); return v.map(function (x, i) { var p = i >= 21 ? v[i - 21] : null; return x == null || p == null ? null : rt ? x - p : p > 0 ? (x / p - 1) * 100 : null; }); } var b = null, i; if (tB != null) for (i = 0; i < v.length; i++) if (X[i] >= tB && v[i] != null) { b = v[i]; break; } if (b == null) for (i = 0; i < v.length; i++) if (v[i] != null) { b = v[i]; break; } if (ST.tr === 'lvl' || b == null || !b) return v; return v.map(function (x) { return x == null ? null : ST.tr === 'b100' ? x / b * 100 : (x / b - 1) * 100; }); });
       ROWS = { X: X, al: al, tr: tr };
-      if (ST.an) { anDraw(X, al, tok); return; }
+      if (ST.an) { anDraw(X, al, tok, tV); return; }
       var tx = getComputedStyle(document.body).getPropertyValue('--mu').trim() || '#a1a1aa', bd = getComputedStyle(document.body).getPropertyValue('--bd').trim() || '#27272a';
       var useR = ST.tr === 'lvl' && ST.s.some(function (s) { return s.ax === 'r'; }) && ST.s.some(function (s) { return s.ax !== 'r'; }), /* con todo de un mismo lado, un solo eje */ lg = X.length > 400;
       var ds = ST.s.map(function (s, i) { return { label: nameOf(s), data: tr[i], borderColor: COL[i % COL.length], backgroundColor: COL[i % COL.length], borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, spanGaps: true, yAxisID: useR && s.ax === 'r' ? 'y1' : 'y' }; });
