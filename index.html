@@ -19089,7 +19089,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var nf = function (v, d) { return v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d }); };
-  var dec = function (v) { var a = Math.abs(v); return a >= 1000 ? 0 : a >= 100 ? 1 : 2; };
+  var dec = function (v) { var a = Math.abs(v); return a >= 1000 ? 0 : a >= 100 ? 1 : a >= 0.1 || a === 0 ? 2 : a >= 0.01 ? 3 : 4; }; /* los valores chicos (un β) con más decimales: si no, los ejes repiten 0,01 */
   var COL = ['#5cc8ff', '#ffc542', '#2fd4a7', '#ff8fb3', '#c9a0ff', '#fb923c', '#b8e986', '#a1a1aa'];
   var MN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var dlab = function (t, y) { var d = new Date(t * 864e5); return d.getUTCDate() + '-' + MN[d.getUTCMonth()] + (y ? '-' + String(d.getUTCFullYear()).slice(2) : ''); };
@@ -19223,8 +19223,9 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   }
   function load(id) { var c = CAT[id]; if (!c) return Promise.resolve(null); return SER[id] || (SER[id] = c.ld().then(function (a) { if (c.mo) a = a.map(function (p) { var w = new Date(p[0] * 864e5).getUTCDay(); return w === 6 ? [p[0] + 2, p[1]] : w === 0 ? [p[0] + 1, p[1]] : p; }); /* las mensuales fechadas en fin de semana pasan al lunes (el gráfico va en días hábiles) */ return a.sort(function (x, y) { return x[0] - y[0]; }); }).catch(function (e) { console.error('gfx', id, e); delete SER[id]; return null; })); }
   var OPN = { '/': '÷', '-': '−', b: 'β móvil contra', e: 'residuo propio contra' };
-  function betaOf(P, op) { // regresión móvil de los cambios diarios de A contra los de B (60 ruedas): β, o el residuo acumulado (lo que B no explica)
-    var W = 60, d = [], out = [], e = 0, bp = null; for (var i = 1; i < P.length; i++) d.push([P[i][0], P[i][1][0] - P[i - 1][1][0], P[i][1][1] - P[i - 1][1][1]]);
+  function betaOf(P, op, ra, rb) { // regresión móvil de los cambios diarios de A contra los de B (60 ruedas): β, o el residuo acumulado (lo que B no explica)
+    /* β: las tasas y spreads con su diferencia diaria y los precios con su variación %, así el β se lee «pb (o %) por cada 1% (o pp) de B»; una tasa en pp contra un precio va en pb por 1% */
+    var W = 60, d = [], out = [], e = 0, bp = null, ch = function (x0, x1, r) { return op !== 'b' || r ? x1 - x0 : x0 ? (x1 / x0 - 1) * 100 : NaN; }, k100 = op === 'b' && ra === 'pp' && !rb ? 100 : 1; for (var i = 1; i < P.length; i++) { var y = ch(P[i - 1][1][0], P[i][1][0], ra) * k100, x = ch(P[i - 1][1][1], P[i][1][1], rb); if (isFinite(x) && isFinite(y)) d.push([P[i][0], y, x]); }
     for (var j = W; j <= d.length; j++) { var sx = 0, sy = 0, sxy = 0, sxx = 0; for (var k = j - W; k < j; k++) { sx += d[k][2]; sy += d[k][1]; sxy += d[k][1] * d[k][2]; sxx += d[k][2] * d[k][2]; } var vx = sxx - sx * sx / W, bt = vx > 0 ? (sxy - sx * sy / W) / vx : null;
       if (op === 'b') { if (bt != null) out.push([d[j - 1][0], bt]); } else { if (j < d.length && bt != null) { e += d[j][1] - bt * d[j][2]; out.push([d[j][0], e]); } } }
     return out;
@@ -19233,10 +19234,11 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   var DFS = { real: '$ de hoy', uva: 'UVA', mep: 'US$ MEP', ccl: 'US$ CCL', rusd: 'US$ de hoy' }, pesoU = function (u) { return /\$/.test(u || '') && !/US\$|USD|\//.test(u); }, usdU = function (u) { return /US\$/.test(u || '') && !/%|\//.test(u); }; /* se deflactan solo las series en pesos */
   var DFN = { real: 'real', uva: 'en UVA', mep: 'en US$ MEP', ccl: 'en US$ CCL', rusd: 'en US$ de hoy' }, dfOn = function (s) { if (!s.df || !DFS[s.df] || !CAT[s.a]) return false; var u = unitOf0(s); return pesoU(u) || (usdU(u) && s.df !== 'mep' && s.df !== 'ccl'); }; /* cada serie con su propia medida: así se ve la misma nominal y real */
   var unitOf = function (s) { var u = unitOf0(s), D = s.df && DFS[s.df]; return D && pesoU(u) ? u.replace('$', D) : D && usdU(u) && s.df !== 'mep' && s.df !== 'ccl' ? u.replace('US$', D) : u; };
-  var unitOf0 = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return ''; if (!b) return a.u; if (s.op === 'b') return '×'; if (s.op === 'e') return a.u; if (s.op === '/') return a.u === b.u ? 'ratio' : (a.u || '') + '/' + (b.u || ''); return a.u === '%' || /^%/.test(a.u) ? 'pp' : a.u; };
+  var rtU = function (u) { return /pb/.test(u || '') ? 'pb' : /%|pp/.test(u || '') ? 'pp' : ''; }, btU = function (a, b) { var ra = rtU(a.u), rb = rtU(b.u); return (ra === 'pp' && !rb ? 'pb' : ra || '%') + ' por 1' + (rb ? ' ' + rb : '%'); }; /* unidad del β móvil */
+  var unitOf0 = function (s) { var a = CAT[s.a], b = s.op && CAT[s.b]; if (!a) return ''; if (!b) return a.u; if (s.op === 'b') return btU(a, b); if (s.op === 'e') return a.u; if (s.op === '/') return a.u === b.u ? 'ratio' : (a.u || '') + '/' + (b.u || ''); return a.u === '%' || /^%/.test(a.u) ? 'pp' : a.u; };
   function serie(s) { // [[t, v]] de una serie del gráfico (simple u operación)
     if (!s.op || !s.b) return load(s.a);
-    if (s.op === 'b' || s.op === 'e') return Promise.all([load(s.a), load(s.b)]).then(function (r) { if (!r[0] || !r[1]) return null; return betaOf(div(r[0], r[1], function (x, y) { return [x, y]; }), s.op); });
+    if (s.op === 'b' || s.op === 'e') return Promise.all([load(s.a), load(s.b)]).then(function (r) { if (!r[0] || !r[1]) return null; return betaOf(div(r[0], r[1], function (x, y) { return [x, y]; }), s.op, rtU(CAT[s.a].u), rtU(CAT[s.b].u)); });
     return Promise.all([load(s.a), load(s.b)]).then(function (r) { if (!r[0] || !r[1]) return null; return div(r[0], r[1], s.op === '/' ? function (x, y) { return y ? x / y : null; } : function (x, y) { return x - y; }).filter(function (p) { return p[1] != null && isFinite(p[1]); }); });
   }
 
@@ -19435,8 +19437,8 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       $('gfxN').innerHTML = (X.length ? 'Del ' + dfull(X[0]) + ' al ' + dfull(X[X.length - 1]) + ', ' + nf(X.length, 0) + ' ruedas. ' : 'No hay datos en el rango elegido. ') + (miss.length ? '<b>Sin datos:</b> ' + esc(miss.join(', ')) + '. ' : '') + 'Fuentes: data912, BYMA, BCRA, Tesoro de EE.UU., FRED y la historia de Bonerío. Las TIR salen de los precios de cierre con el mismo cálculo que Tasas por bono (los bonos en dólares, con la especie MEP).';
       // tarjetas: último, variación en el rango, mínimo y máximo; y la correlación de las variaciones diarias entre las dos primeras
       var k = ST.s.map(function (s, i) { var v = al[i].filter(function (x) { return x != null; }); if (!v.length) return ''; var a = v[0], b = v[v.length - 1], mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), ch = /%|pb|pp/.test(unitOf(s)) ? nf(b - a, dec(b - a)) + ' ' + (unitOf(s) === 'pb' ? 'pb' : 'pp') : (a ? nf((b / a - 1) * 100, 1) + '%' : '—');
-        return '<div><span style="color:' + COL[i % COL.length] + '">' + esc(nameOf(s)) + '</span><b>' + nf(b, dec(b)) + ' <small style="font-size:13px;color:var(--mu)">' + esc(unitOf(s)) + '</small></b><span>En el rango: ' + ch + '<br>Mín ' + nf(mn, dec(mn)) + ' · Máx ' + nf(mx, dec(mx)) + '</span></div>'; }).join('');
-      if (ST.s.length >= 2) { var a1 = al[0], a2 = al[1], d1 = [], d2 = [], lg1 = /%|pb|pp/.test(unitOf(ST.s[0])), lg2 = /%|pb|pp/.test(unitOf(ST.s[1]));
+        if (s.op === 'b') ch = nf(b - a, dec(b - a)) + ' (de ' + nf(a, dec(a)) + ' a ' + nf(b, dec(b)) + ')'; /* el β: cuánto cambió, no su variación % */ return '<div><span style="color:' + COL[i % COL.length] + '">' + esc(nameOf(s)) + '</span><b>' + nf(b, dec(b)) + ' <small style="font-size:13px;color:var(--mu)">' + esc(unitOf(s)) + '</small></b><span>En el rango: ' + ch + '<br>Mín ' + nf(mn, dec(mn)) + ' · Máx ' + nf(mx, dec(mx)) + '</span></div>'; }).join('');
+      if (ST.s.length >= 2 && !ST.s[0].op && !ST.s[1].op) { var a1 = al[0], a2 = al[1], d1 = [], d2 = [], lg1 = /%|pb|pp/.test(unitOf(ST.s[0])), lg2 = /%|pb|pp/.test(unitOf(ST.s[1]));
         for (var i = 1; i < X.length; i++) if (a1[i] != null && a1[i - 1] != null && a2[i] != null && a2[i - 1] != null && a1[i] !== a1[i - 1] || false) { var x1 = lg1 ? a1[i] - a1[i - 1] : Math.log(a1[i] / a1[i - 1]), x2 = lg2 ? a2[i] - a2[i - 1] : Math.log(a2[i] / a2[i - 1]); if (isFinite(x1) && isFinite(x2)) { d1.push(x1); d2.push(x2); } }
         var n = d1.length, m1 = 0, m2 = 0; d1.forEach(function (x, j) { m1 += x; m2 += d2[j]; }); m1 /= n || 1; m2 /= n || 1; var c = 0, v1 = 0, v2 = 0; d1.forEach(function (x, j) { c += (x - m1) * (d2[j] - m2); v1 += (x - m1) * (x - m1); v2 += (d2[j] - m2) * (d2[j] - m2); });
         var rho = n > 10 && v1 && v2 ? c / Math.sqrt(v1 * v2) : null;
