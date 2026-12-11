@@ -43,7 +43,7 @@ def en_bcra(xlrd):
     for i in range(sh.nrows):
         row = sh.row_values(i)
         if cp is None:
-            if "bas42" in row: cp, cu = row.index("bas42"), row.index("bas43")
+            if "bas42" in row and row[row.index("bas42") + 1] == "bas43": cp = row.index("bas42"); cu = cp + 1  # "bas43" también aparece antes, en otra columna
             continue
         d = row[0]
         if not isinstance(d, float) or d < 36000: continue
