@@ -19145,9 +19145,13 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       return out; }); });
   var pbiQ = function (c) { return J('data/pbi.json').then(function (o) { return (o && o.d || []).filter(function (r) { return r[c] != null; }).map(function (r) { return [bxDayNum(r[0]), r[c]]; }); }); };
   var monS = function (k) { return J('data/monetario.json').then(function (o) { var m = o && o[k] || {}; return Object.keys(m).sort().map(function (d) { return [bxDayNum(d), m[d]]; }); }); };
-  var monM = function (k) { return J('data/monetario.json').then(function (o) { var m = o && o[k] || {}; return Object.keys(m).sort().map(function (ym) { var y = +ym.slice(0, 4), mm = +ym.slice(5, 7); return [Date.UTC(y, mm, 0) / 864e5, m[ym]]; }); }); }; /* saldos a fin de mes */
-  add('BCRA · Depósitos del sector público', 'm:dtn', 'Depósitos en pesos del Tesoro Nacional en bancos (Administración Central, fin de mes)', '$ M', function () { return monM('TN'); });
-  add('BCRA · Depósitos del sector público', 'm:dnac', 'Depósitos en pesos del sector público nacional en bancos (fin de mes)', '$ M', function () { return monM('NAC'); });
+  var monM = function (k) { return J('data/tesoro.json').then(function (o) { var m = o && o[k] || {}; return Object.keys(m).sort().map(function (ym) { var y = +ym.slice(0, 4), mm = +ym.slice(5, 7); return [Date.UTC(y, mm, 0) / 864e5, m[ym]]; }); }); }; /* saldos a fin de mes */
+  var tesD = function (f) { return J('data/tesoro.json').then(function (o) { var P = o && o.BP || {}, U = o && o.BU || {}; return Object.keys(P).sort().map(function (d) { return [bxDayNum(d), f(P[d], U[d] || 0)]; }); }); };
+  add('Tesoro · Depósitos en el BCRA', 'm:tbp', 'Depósitos del Tesoro en el BCRA en pesos (diario)', '$ M', function () { return tesD(function (p) { return p; }); });
+  add('Tesoro · Depósitos en el BCRA', 'm:tbu', 'Depósitos del Tesoro en el BCRA en dólares, expresados en pesos (diario)', '$ M', function () { return tesD(function (p, u) { return u; }); });
+  add('Tesoro · Depósitos en el BCRA', 'm:tbt', 'Depósitos del Tesoro en el BCRA, total pesos + dólares (diario)', '$ M', function () { return tesD(function (p, u) { return p + u; }); });
+  add('Tesoro · Depósitos en bancos', 'm:dtn', 'Depósitos en pesos del Tesoro Nacional en bancos (Administración Central, fin de mes)', '$ M', function () { return monM('TN'); });
+  add('Tesoro · Depósitos en bancos', 'm:dnac', 'Depósitos en pesos del sector público nacional en bancos (fin de mes)', '$ M', function () { return monM('NAC'); });
   add('Actividad', 'm:pbin', 'PBI a precios corrientes (trimestral)', 'millones de $', function () { return pbiQ(1); });
   add('Actividad', 'm:pbir', 'PBI a precios de 2004 (trimestral)', 'millones de $ de 2004', function () { return pbiQ(2); });
   add('Índices y dinero', 'm:cer', 'CER', '', function () { return Promise.resolve(fromIdx(IDX().CER, true)); });
@@ -19335,8 +19339,8 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     ['GGAL y YPFD en dólares', [{ a: 'u:GGAL', ax: 'l' }, { a: 'u:YPFD', ax: 'l' }], '2a', 'b100'],
     ['AL30 contra GD30 (precio)', [{ a: 'p:AL30', op: '/', b: 'p:GD30', ax: 'l' }], '1a']
   ];
-  var SECS = [['', 'Todas'], ['ar', 'Macro Argentina'], ['bcra', 'BCRA'], ['bon', 'Bonos'], ['vol', 'Volumen'], ['on', 'ONs y provinciales'], ['acc', 'Acciones'], ['us', 'EEUU y mundo']];
-  function secOf(g) { return /^(EEUU|Monedas|Commodities)/.test(g) ? 'us' : /^BCRA/.test(g) ? 'bcra' : /^Volumen ·/.test(g) ? 'vol' : /^(TIR|Precio|Total return|Forward|Breakeven) ·/.test(g) ? 'bon' : /^(Empresas|ONs ·|Provinciales ·)/.test(g) ? 'on' : /^Acciones/.test(g) ? 'acc' : 'ar'; }
+  var SECS = [['', 'Todas'], ['ar', 'Macro Argentina'], ['bcra', 'BCRA'], ['tes', 'Tesoro'], ['bon', 'Bonos'], ['vol', 'Volumen'], ['on', 'ONs y provinciales'], ['acc', 'Acciones'], ['us', 'EEUU y mundo']];
+  function secOf(g) { return /^(EEUU|Monedas|Commodities)/.test(g) ? 'us' : /^BCRA/.test(g) ? 'bcra' : /^Tesoro/.test(g) ? 'tes' : /^Volumen ·/.test(g) ? 'vol' : /^(TIR|Precio|Total return|Forward|Breakeven) ·/.test(g) ? 'bon' : /^(Empresas|ONs ·|Provinciales ·)/.test(g) ? 'on' : /^Acciones/.test(g) ? 'acc' : 'ar'; }
   root.innerHTML = '<div class="card sx" id="gfxC"><div class="sxh" style="flex-wrap:nowrap;align-items:center;margin-bottom:6px"><div style="min-width:0"><p class="qh" style="margin:0">Graficador</p></div><div class="sxb" data-html2canvas-ignore="true">' +
     '<button class="icon-btn" id="gfxLink" title="Copiar el link de este gráfico">' + ICL + '</button><button class="icon-btn" id="gfxX" title="Bajar los datos del gráfico en Excel">' + ICX + '</button><button class="icon-btn" onclick="if(window.downloadSnapshotHD) window.downloadSnapshotHD(\'gfxC\', \'Bonerio_Graficador\')" title="Descargar en HD">' + ICD + '</button></div></div>' +
     '<p class="qs" style="margin:0 0 14px">Cualquier serie contra cualquier otra: TIR y precio de cada bono, acciones en pesos y en dólares, dólar, tasas, riesgo país y spreads internacionales. Cada una va al eje que elijas, y se pueden dividir o restar dos series (ratios y spreads).</p>' +
@@ -19590,7 +19594,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   function addBcra() { // todas las series de la API del BCRA (data/bcra, scripts/save_bcra.py), por categoría
     if (BCR) return Promise.resolve(); return J('data/bcra/index.json').then(function (L) { if (BCR) return; BCR = true;
       var uu = function (u) { u = String(u || ''); return /porcent|%/i.test(u) ? '%' : /por d[oó]lar/i.test(u) ? '$/US$' : /millones de (d[oó]lares|USD)/i.test(u) ? 'US$ M' : /millones de (pesos|ARS)/i.test(u) ? '$ M' : /d[oó]lar|\bUSD\b/i.test(u) ? 'US$' : /pesos|\bARS\b/i.test(u) ? '$' : /[íi]ndice/i.test(u) ? '' : u.replace(/^en /i, '').slice(0, 18); };
-      (L || []).forEach(function (x) { add('BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, String(x.n).replace(/\.\s*$/, '') + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); });  if (x.p === 'M' && CAT['b:' + x.id]) CAT['b:' + x.id].mo = 1; if (CAT['b:' + x.id]) CAT['b:' + x.id].ru = x.u; });
+      (L || []).forEach(function (x) { add(/tesoro/i.test(x.n) ? 'Tesoro · Operaciones con el BCRA' : 'BCRA · ' + (x.c || 'Otras series'), 'b:' + x.id, String(x.n).replace(/\.\s*$/, '') + (x.p === 'M' ? ' (mensual)' : ''), uu(x.u), function () { return J('data/bcra/' + x.id + '.json').then(function (o) { return (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); }); });  if (x.p === 'M' && CAT['b:' + x.id]) CAT['b:' + x.id].mo = 1; if (CAT['b:' + x.id]) CAT['b:' + x.id].ru = x.u; });
     }).catch(function () {});
   }
   var VFP = null, vfam = function () { return VFP || (VFP = new Promise(function (ok, ko) { if (!window.VOLX || !window.VOLX.fam) return ko(new Error('sin volumen')); window.VOLX.fam(function (r) { if (r) ok(r); else { VFP = null; ko(new Error('sin volumen')); } }); })); };
