@@ -14,6 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fecha de la rueda (si GitHub atrasa la corrida a la mañana siguiente, se guarda como la rueda anterior)
+        run: |
+          h=$(TZ=America/Argentina/Buenos_Aires date +%H); w=$(TZ=America/Argentina/Buenos_Aires date +%u)
+          if [ "$w" -ge 6 ] || [ "$((10#$h))" -lt 11 ]; then
+            d=$(TZ=America/Argentina/Buenos_Aires python3 -c "import datetime as D; t=D.date.today()-D.timedelta(1); t-=D.timedelta(max(0,t.weekday()-4)); print(t)")
+            echo "FORCE_DATE=$d" >> "$GITHUB_ENV"; echo "corrida atrasada: data912 todavía muestra la rueda del $d"
+          fi
       - run: python3 scripts/save_close.py
       - name: Volumen del día
         if: always()
