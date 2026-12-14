@@ -19162,6 +19162,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   add('Actividad', 'm:pbin', 'PBI a precios corrientes (trimestral)', 'millones de $', function () { return pbiQ(1); });
   add('Actividad', 'm:pbir', 'PBI a precios de 2004 (trimestral)', 'millones de $ de 2004', function () { return pbiQ(2); });
   add('Índices y dinero', 'm:cer', 'CER', '', function () { return Promise.resolve(fromIdx(IDX().CER, true)); });
+  add('BCRA · Pasivos remunerados', 'm:otr', 'Pasivos remunerados del BCRA, rubro Otros (proxy de REPO y pases con los bancos)', '$ M', function () { return monS('OTR'); });
   add('Índices y dinero', 'm:m2', 'M2 privado (millones de $)', '$ M', function () { return J('data/monetario.json').then(function (o) { return fromMap(o.M2); }); });
   var fr = function (id, t) { return J('data/fred/' + id + '.json').then(function (o) { var a = (o.d || []).map(function (r) { return [bxDayNum(r[0]), r[1]]; }); /* y: variación interanual (mensual, 12 datos atrás) · d: cambio contra el dato anterior · k: dividido 1000 */
     if (t === 'y') return a.slice(12).map(function (r, i) { return [r[0], (r[1] / a[i][1] - 1) * 100]; }); if (t === 'd') return a.slice(1).map(function (r, i) { return [r[0], r[1] - a[i][1]]; }); if (t === 'k') return a.map(function (r) { return [r[0], r[1] / 1000]; }); return a; }); };
@@ -19313,6 +19314,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     if (id === 'us:DCOILBRENTEU') return 'Brent spot (Europe Brent Spot Price FOB) que publica la EIA, vía FRED. No es el Dated de Platts ni el futuro. Los días sin cotización quedan sin dato.';
     if ((m = /^us:(.+)/.exec(id))) return 'FRED (Reserva Federal de St. Louis), serie ' + m[1] + '.';
     if ((m = /^b:(\d+)/.exec(id))) return 'BCRA, API de estadísticas (serie ' + m[1] + (u ? ', ' + u.toLowerCase() : '') + ').' + (/^(Préstamos|Depósitos)/.test(n) && /millones/i.test(u) ? ' Es un saldo (stock) a cada fecha, no un flujo, y va solo en ' + (/USD|d[oó]lares/i.test(u + n) ? 'dólares.' : 'pesos (no incluye los dólares).') : '') + (c.mo ? ' Mensual: el dato queda en el mes que mide.' : '');
+    if (id === 'm:otr') return 'BCRA, Series principales (hoja Instrumentos del BCRA, columna «Otros (13)»): saldo diario en millones de pesos. Es el proxy de lo que el BCRA toma de los bancos por REPO y pases: positivo, el BCRA absorbe pesos; negativo, presta más de lo que toma. Se publica con unos días de rezago.';
     if (id === 'm:dtn' || id === 'm:dnac') return 'BCRA, Boletín Estadístico (cuadro de depósitos del sector público): saldo a fin de mes, solo en pesos.';
     if (/^m:tb[put]$/.test(id)) return 'BCRA, base monetaria diaria: depósitos del Gobierno nacional en el BCRA (saldo diario; los dólares, expresados en pesos).';
     if (id === 'm:ipcd') return 'IPC del INDEC (inflación mensual del BCRA) repartido de forma geométrica entre los días de cada mes; los meses que todavía no se publicaron van con la inflación esperada del REM.';
