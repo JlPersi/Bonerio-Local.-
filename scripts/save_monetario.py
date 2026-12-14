@@ -34,14 +34,29 @@ def main():
         if typ is not None and r[typ] != "D": continue  # sin los promedios mensuales ni las variaciones
         v = r[col] if col < len(r) else None
         if isinstance(v, (int, float)) and v > 0: m2[d.date().isoformat()] = round(v, 1)
+    otr = {}
+    try:  # pasivos remunerados del BCRA, rubro «Otros (13)» de la hoja INSTRUMENTOS DEL BCRA: el proxy de lo que el BCRA toma (+) o presta (−) a los bancos por REPO y pases
+        oc = None
+        for r in wb["INSTRUMENTOS DEL BCRA"].iter_rows(values_only=True):
+            if oc is None:
+                for i, x in enumerate(r):
+                    if str(x or "").replace("\n", " ").strip().startswith("Otros") and "(13)" in str(x): oc = i
+                continue
+            d = r[0]
+            if not isinstance(d, dt.datetime) or d < DESDE or oc >= len(r): continue
+            v = r[oc]
+            if isinstance(v, (int, float)): otr[d.date().isoformat()] = round(v, 1)
+    except Exception as e:
+        print("monetario: sin «Otros» de los pasivos remunerados:", e)
     if col is None or len(m2) < 100:
         print("monetario: no encontré el M2 (col %s, %d datos)" % (col, len(m2))); return 0
     try: old = json.load(open(OUT))
     except Exception: old = {}
-    db = {"fuente": "BCRA, Series principales (hoja DEPOSITOS): M2 en millones de pesos", "M2": dict(sorted(m2.items()))}
-    if old.get("M2") == db["M2"]: print("monetario: sin cambios"); return 0
+    db = {"fuente": "BCRA, Series principales: M2 (hoja DEPOSITOS) y pasivos remunerados, rubro Otros (hoja INSTRUMENTOS DEL BCRA), en millones de pesos", "M2": dict(sorted(m2.items()))}
+    db["OTR"] = dict(sorted(otr.items())) if len(otr) > 50 else old.get("OTR", {})
+    if old.get("M2") == db["M2"] and old.get("OTR") == db["OTR"]: print("monetario: sin cambios"); return 0
     json.dump(db, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
-    print("monetario: %d días, último %s" % (len(m2), max(m2)))
+    print("monetario: %d días, último %s; Otros: %d días, último %s" % (len(m2), max(m2), len(db["OTR"]), max(db["OTR"]) if db["OTR"] else "-"))
     return 0
 
 
