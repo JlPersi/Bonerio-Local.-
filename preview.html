@@ -11651,12 +11651,12 @@ window.USTX = (function () {
   var line = function (lbl, data, c) { return { label: lbl, data: data, borderColor: c, backgroundColor: c, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 5, spanGaps: true, tension: 0.2 }; };
 
   function renderY() {
-    var from = bxDayNum(ST.from), sets = [], miss = [], vs = [], yb = null, G = universe(from);
+    var from = bxDayNum(ST.from), sets = [], miss = [], vs = [], sv = [], yb = null, G = universe(from);
     var pts = function (k) { var m = margin(k); return series(k, isUsd(k) ? ST.sp : '', from).map(function (r) { return { x: r.t, y: m ? r.m * 100 : conv(r.y) }; }).filter(function (p) { return p.y != null && isFinite(p.y) && Math.abs(p.y) < 200; }); };
     ST.sel.forEach(function (k, i) {
       var d = pts(k), mt = matOf(k);
       if (!d.length) { miss.push(k); return; }
-      d.forEach(function (p) { if (mt - p.x >= 90) vs.push(p.y); }); // la escala también sigue a los bonos sueltos
+      d.forEach(function (p) { if (mt - p.x >= 90) { vs.push(p.y); sv.push(p.y); } }); // la escala también sigue a los bonos sueltos (y a estos, elegidos uno por uno, los muestra enteros)
       sets.push(line(k + (isUsd(k) ? ' contra ' + (ST.sp === 'C' ? 'Cable' : 'MEP') : '') + ' (' + unitOf(k) + ')', d, PAL[i % PAL.length]));
     });
     ST.fams.forEach(function (g) { // familia entera: el promedio, día por día, con sus bonos difuminados detrás
@@ -11667,10 +11667,10 @@ window.USTX = (function () {
         if (n) avg.push({ x: t, y: sm / n, n: n });
       });
       var a = line('Promedio ' + GN[g] + ' (' + unitOf(L[0].k) + ', ' + L.length + (L.length === 1 ? ' bono' : ' bonos') + ')', avg, c); a.borderWidth = 3; a.$avg = 1; sets.push(a);
-      L.forEach(function (o) { var b = line(o.k, o.d, hexA(c, 0.4)); b.$aux = 1; b.$of = ix; b.borderWidth = 1; b.borderDash = [4, 3]; b.pointHoverRadius = 0; b.order = 2; sets.push(b); o.d.forEach(function (p) { if (o.mat - p.x >= 90) vs.push(p.y); }); });
+      L.forEach(function (o) { var b = line(o.k, o.d.filter(function (p) { return o.mat - p.x >= 90; }), hexA(c, 0.4)); /* sin sus últimos 90 días: ahí la tasa salta y llenaba el fondo de rayas verticales */ b.$aux = 1; b.$of = ix; b.borderWidth = 1; b.borderDash = [4, 3]; b.pointHoverRadius = 0; b.order = 2; sets.push(b); o.d.forEach(function (p) { if (o.mat - p.x >= 90) vs.push(p.y); }); });
       avg.forEach(function (p) { vs.push(p.y); });
     });
-    if (vs.length && (ST.fams.length || ST.sel.length >= 4)) { vs.sort(function (a, b) { return a - b; }); var q = function (z) { return vs[Math.min(vs.length - 1, Math.floor(z * (vs.length - 1)))]; }, lo = q(0.02), hi = q(0.98), pd = Math.max(0.5, (hi - lo) * 0.08), st = [1, 2, 5, 10, 20, 50].filter(function (z) { return (hi - lo + 2 * pd) / z <= 6; })[0] || 100; yb = [Math.floor((lo - pd) / st) * st, Math.ceil((hi + pd) / st) * st, st]; } // bordes redondos: si no, quedan marcas como 10,5% al lado de 10,0% // agrupado o con muchos bonos: la escala sigue a los promedios y al grueso de los bonos (los saltos de algún bono corto, en sus últimos días, quedan cortados)
+    if (vs.length && (ST.fams.length || ST.sel.length >= 4)) { vs.sort(function (a, b) { return a - b; }); var q = function (z) { return vs[Math.min(vs.length - 1, Math.floor(z * (vs.length - 1)))]; }, lo = Math.min(q(0.02), sv.length ? Math.min.apply(null, sv) : Infinity), hi = Math.max(q(0.98), sv.length ? Math.max.apply(null, sv) : -Infinity), pd = Math.max(0.5, (hi - lo) * 0.08), st = [1, 2, 5, 10, 20, 50].filter(function (z) { return (hi - lo + 2 * pd) / z <= 6; })[0] || 100; yb = [Math.floor((lo - pd) / st) * st, Math.ceil((hi + pd) / st) * st, st]; } // bordes redondos: si no, quedan marcas como 10,5% al lado de 10,0% // agrupado o con muchos bonos: la escala sigue a los promedios y al grueso de los bonos (los saltos de algún bono corto, en sus últimos días, quedan cortados)
     mk('thYC', sets, (ST.conv === 'tea' ? 'TEA' : 'TNA 180/360') + ' o margen (%)', function (c) { return c.dataset.label + ': ' + fm(c.parsed.y, 2) + '%' + (c.dataset.$avg && c.raw && c.raw.n ? ' · ' + c.raw.n + (c.raw.n === 1 ? ' bono' : ' bonos') : ''); }, null, yb);
     $('thYN').textContent = (ST.fams.length ? 'Familias: la línea gruesa es el promedio simple de la tasa de todos los bonos de la familia con precio desde esa fecha (en su unidad), día por día; las punteadas difuminadas son cada uno. Si a un bono le falta un día, se usa su último dato de hasta una semana antes; en sus últimos 90 días antes del vencimiento no entra al promedio (su tasa salta mucho).' + (sets.filter(function (d) { return !d.$aux; }).length <= 12 ? ' Tocá la familia en la leyenda para ocultarla.' : '') + ' ' : '') + (miss.length ? 'Sin precios desde esa fecha: ' + miss.join(', ') + '.' : '');
   }
