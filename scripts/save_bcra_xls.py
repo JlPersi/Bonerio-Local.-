@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Balance cambiario (anexo del Mercado de cambios) e Informe sobre bancos (indicadores y mora por línea) del BCRA -> data/bcra_xls.json.
-Mensuales. Para pruebas: BCRA_BC=/ruta/anexo-balance.xlsx BCRA_IB=/ruta/informe-bancos-anexo.xlsx."""
+"""Balance cambiario (anexo del Mercado de cambios) e Informe sobre bancos (indicadores y mora por línea) del BCRA, mensuales, y del
+balance semanal del BCRA (serie anual de estados resumidos, días 7, 15, 23 y último de cada mes) los títulos públicos en cartera -> data/bcra_xls.json.
+Para pruebas: BCRA_BC=/ruta/anexo-balance.xlsx BCRA_IB=/ruta/informe-bancos-anexo.xlsx BCRA_BS=/ruta/serie-anual.xls."""
 import datetime as dt, io, json, os, urllib.request
 import openpyxl
 
@@ -19,6 +20,47 @@ IB = {"Indicadores": {"1.- Liquidez amplia": ("liqa", "Liquidez amplia del siste
                       "11a.- Integración de capital": ("cap", "Integración de capital (% de activos ponderados por riesgo)")},
       "Calidad de Cartera (por líneas)": {"Cartera irregular total": ("mora", "Mora: cartera irregular del sector privado"), "Adelantos": ("m_adel", "Mora: adelantos"), "Documentos": ("m_doc", "Mora: documentos"),
                       "Con garantía hipotecaria": ("m_hip", "Mora: hipotecarios"), "Con garantía prendaria": ("m_pre", "Mora: prendarios"), "Personales": ("m_per", "Mora: préstamos personales"), "Tarjetas de crédito": ("m_tar", "Mora: tarjetas de crédito")}}
+
+G4 = "BCRA · Balance semanal"
+# balance semanal: comienzo del rótulo (hoja en inglés) -> (clave, nombre); en miles de $, se guarda en millones
+BS = [("GOVERNMENT SECURITIES", ("tp", "Títulos públicos en cartera del BCRA (total)")),
+      ("- Securities issued under Argentine Legislation", ("tpl", "Títulos públicos bajo ley argentina en cartera del BCRA")),
+      ("- Nontransferable Bills", ("intr", "Letras intransferibles y otros del Tesoro en el BCRA")),
+      ("Others", ("tpn", "Resto de títulos públicos en cartera del BCRA (LECAP, bonos y otros negociables)")),
+      ("REPO SECURITIES WITH THE FINANCIAL SYSTEM", ("rpb", "Títulos recibidos por pases activos con el sistema financiero"))]
+
+def balance_semanal(s):
+    import xlrd
+    p = os.environ.get("BCRA_BS")
+    raw = open(p, "rb").read() if p else urllib.request.urlopen(urllib.request.Request("https://www.bcra.gob.ar/archivos/Pdfs/PublicacionesEstadisticas/summary-balances-assets-liabilities-bcra-annual-series-1998-to-date.xls", headers={"User-Agent": "Mozilla/5.0"}), timeout=180).read()
+    B = xlrd.open_workbook(file_contents=raw)
+    for sh in B.sheets():
+        try: y = int(sh.name.strip())
+        except ValueError: continue
+        if y < 2018: continue
+        fe = {}
+        for j in range(1, sh.ncols):  # fila de fechas: celda de fecha de Excel o texto como «31/12/2018 (*)»
+            for i in range(0, 8):
+                c = sh.cell(i, j)
+                if c.ctype == xlrd.XL_CELL_DATE: fe[j] = xlrd.xldate_as_datetime(c.value, B.datemode).date().isoformat(); break
+                t = str(c.value).strip()[:10]
+                if len(t) == 10 and t[2] == "/" and t[5] == "/": fe[j] = "%s-%s-%s" % (t[6:], t[3:5], t[:2]); break
+            if j in fe: hdr = i
+        if not fe: continue
+        seen = set()
+        for i in range(hdr + 1, min(sh.nrows, 40)):
+            lab = str(sh.cell(i, 0).value).strip()
+            for pre, (k, n) in BS:
+                if k in seen or not lab.startswith(pre): continue
+                if pre == "Others" and "intr" not in seen: continue  # el «Others» de títulos, el que sigue a las letras intransferibles
+                seen.add(k)
+                d = s.setdefault(k, {"n": n, "g": G4, "u": "$ M", "f": "w", "d": []})["d"]
+                for j, f in fe.items():
+                    v = sh.cell(i, j).value
+                    if isinstance(v, (int, float)): d.append([f, round(v / 1000, 1)])
+                break
+    for k, _ in BS:
+        if k in s: s[k]["d"] = sorted({r[0]: r for r in s[k]["d"]}.values())
 
 def wb(env, url):
     p = os.environ.get(env)
@@ -52,12 +94,14 @@ def main():
                 k, n = M[lab]; pts = [[hd[j].date().isoformat()[:8] + "01", round(v, 3)] for j, v in enumerate(r) if j and j < len(hd) and isinstance(hd[j], dt.datetime) and isinstance(v, (int, float))]
                 if len(pts) > 12: s[k] = {"n": n, "g": G3 if k.startswith("m") else G2, "u": "%", "d": pts}
     except Exception as e: print("bcra_xls: sin informe sobre bancos:", e)
+    try: balance_semanal(s)
+    except Exception as e: print("bcra_xls: sin balance semanal:", e)
     try: old = json.load(open(OUT))
     except Exception: old = {}
     for k, v in (old.get("s") or {}).items(): s.setdefault(k, v)
     if len(s) < 5: print("bcra_xls: muy pocas series (%d)" % len(s)); return 0
     if old.get("s") == s: print("bcra_xls: sin cambios"); return 0
-    json.dump({"fuente": "BCRA: anexo del Mercado de cambios y balance cambiario, e Informe sobre bancos (anexo)", "s": s}, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"fuente": "BCRA: anexo del Mercado de cambios y balance cambiario, Informe sobre bancos (anexo) y serie anual de balances semanales", "s": s}, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
     print("bcra_xls: %d series; %s" % (len(s), ", ".join("%s %s" % (k, v["d"][-1]) for k, v in s.items()))); return 0
 
 if __name__ == "__main__":
