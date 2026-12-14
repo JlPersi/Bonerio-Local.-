@@ -48,15 +48,35 @@ def main():
             if isinstance(v, (int, float)): otr[d.date().isoformat()] = round(v, 1)
     except Exception as e:
         print("monetario: sin «Otros» de los pasivos remunerados:", e)
+    tm = {"PT": {}, "PM": {}, "CT": {}, "CM": {}}
+    try:  # hoja TASAS DE MERCADO: pases entre terceros a 1 día (REPO interbancario, TNA y monto) y call total (TNA y monto)
+        hc = {}
+        for r in wb["TASAS DE MERCADO"].iter_rows(values_only=True):
+            if not hc:
+                for i, x in enumerate(r):
+                    x = str(x or "").replace("\n", " ")
+                    if x.startswith("Pases - Entre Terceros - 1 d"): hc["PT"] = i
+                    elif x.startswith("Pases - Entre Terceros - Monto"): hc["PM"] = i
+                    elif x.startswith("Call en Pesos") and "Total - Tasa" in x: hc["CT"] = i
+                    elif x.startswith("Call en Pesos") and "Total - Monto" in x: hc["CM"] = i
+                continue
+            d = r[0]
+            if not isinstance(d, dt.datetime) or d < DESDE: continue
+            for k, i in hc.items():
+                v = r[i] if i < len(r) else None
+                if isinstance(v, (int, float)) and v > 0: tm[k][d.date().isoformat()] = round(v, 2)
+    except Exception as e:
+        print("monetario: sin pases entre terceros ni call:", e)
     if col is None or len(m2) < 100:
         print("monetario: no encontré el M2 (col %s, %d datos)" % (col, len(m2))); return 0
     try: old = json.load(open(OUT))
     except Exception: old = {}
-    db = {"fuente": "BCRA, Series principales: M2 (hoja DEPOSITOS) y pasivos remunerados, rubro Otros (hoja INSTRUMENTOS DEL BCRA), en millones de pesos", "M2": dict(sorted(m2.items()))}
+    db = {"fuente": "BCRA, Series principales: M2 (hoja DEPOSITOS) pasivos remunerados, rubro Otros (hoja INSTRUMENTOS DEL BCRA), en millones de pesos; pases entre terceros a 1 día y call total (hoja TASAS DE MERCADO), TNA en % y montos en millones de pesos", "M2": dict(sorted(m2.items()))}
     db["OTR"] = dict(sorted(otr.items())) if len(otr) > 50 else old.get("OTR", {})
-    if old.get("M2") == db["M2"] and old.get("OTR") == db["OTR"]: print("monetario: sin cambios"); return 0
+    for k, v in tm.items(): db[k] = dict(sorted(v.items())) if len(v) > 50 else old.get(k, {})
+    if all(old.get(k) == db[k] for k in ["M2", "OTR"] + list(tm)): print("monetario: sin cambios"); return 0
     json.dump(db, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
-    print("monetario: %d días, último %s; Otros: %d días, último %s" % (len(m2), max(m2), len(db["OTR"]), max(db["OTR"]) if db["OTR"] else "-"))
+    print("monetario: %d días, último %s; Otros: %d días, último %s; pases entre terceros: %d días" % (len(m2), max(m2), len(db["OTR"]), max(db["OTR"]) if db["OTR"] else "-", len(db["PT"])))
     return 0
 
 

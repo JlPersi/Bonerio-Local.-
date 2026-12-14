@@ -19132,6 +19132,10 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
   add('Dólar', 'm:a3500', 'Dólar oficial (A3500)', '$', function () { return Promise.all([J('data/dolar.json'), J('data/tasas.json')]).then(function (r) { return fromMap(Object.assign({}, r[0].A3500 || {}, r[1].a3500 || {})); }); }); // la serie larga del BCRA, completada con la diaria de tasas.json
   add('Dólar', 'm:brecha', 'Brecha CCL contra el oficial', '%', function () { return Promise.all([CAT['m:ccl'].ld(), CAT['m:a3500'].ld()]).then(function (r) { return div(r[0], r[1], function (x, y) { return (x / y - 1) * 100; }); }); });
   add('Dólar', 'm:canje', 'Canje (CCL contra MEP)', '%', function () { return Promise.all([fxPair('C'), fxPair('D')]).then(function (r) { return div(r[0], r[1], function (x, y) { return (x / y - 1) * 100; }); }); });
+  add('Tasas', 'm:pt', 'REPO interbancario: pases entre terceros a 1 día (TNA)', '%', function () { return monS('PT'); });
+  add('Tasas', 'm:pm', 'REPO interbancario: monto operado en pases entre terceros', '$ M', function () { return monS('PM'); });
+  add('Tasas', 'm:ct', 'Call en pesos, total (TNA)', '%', function () { return monS('CT'); });
+  add('Tasas', 'm:cm', 'Call en pesos, total: monto operado', '$ M', function () { return monS('CM'); });
   add('Tasas', 'm:cau', 'Caución a 1 día (TNA)', '%', function () { return J('data/tasas.json').then(function (o) { return fromMap(o.cau, caul); }); });
   add('Tasas', 'm:pf', 'Plazo fijo 30 días (TNA)', '%', function () { return J('data/tasas.json').then(function (o) { return fromMap(o.pf); }); });
   add('Tasas', 'm:badlar', 'BADLAR bancos privados (TNA)', '%', function () { return J('data/tasas.json').then(function (o) { return fromMap(o.badlar); }); });
@@ -19314,6 +19318,8 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     if (id === 'us:DCOILBRENTEU') return 'Brent spot (Europe Brent Spot Price FOB) que publica la EIA, vía FRED. No es el Dated de Platts ni el futuro. Los días sin cotización quedan sin dato.';
     if ((m = /^us:(.+)/.exec(id))) return 'FRED (Reserva Federal de St. Louis), serie ' + m[1] + '.';
     if ((m = /^b:(\d+)/.exec(id))) return 'BCRA, API de estadísticas (serie ' + m[1] + (u ? ', ' + u.toLowerCase() : '') + ').' + (/^(Préstamos|Depósitos)/.test(n) && /millones/i.test(u) ? ' Es un saldo (stock) a cada fecha, no un flujo, y va solo en ' + (/USD|d[oó]lares/i.test(u + n) ? 'dólares.' : 'pesos (no incluye los dólares).') : '') + (c.mo ? ' Mensual: el dato queda en el mes que mide.' : '');
+    if (id === 'm:pt' || id === 'm:pm') return 'BCRA, Series principales (hoja Tasas de mercado, Pases entre terceros a 1 día): REPO entre bancos y otros agentes, sin el BCRA. Tasa en TNA y monto diario en millones de pesos. Se publica con unos días de rezago.';
+    if (id === 'm:ct' || id === 'm:cm') return 'BCRA, Series principales (hoja Tasas de mercado, Call en pesos hasta 15 días, total): préstamos interbancarios no garantizados. Tasa en TNA y monto diario en millones de pesos. La BAIBAR (solo bancos privados) está en la serie del BCRA.';
     if (id === 'm:otr') return 'BCRA, Series principales (hoja Instrumentos del BCRA, columna «Otros (13)»): saldo diario en millones de pesos. Es el proxy de lo que el BCRA toma de los bancos por REPO y pases: positivo, el BCRA absorbe pesos; negativo, presta más de lo que toma. Se publica con unos días de rezago.';
     if (id === 'm:dtn' || id === 'm:dnac') return 'BCRA, Boletín Estadístico (cuadro de depósitos del sector público): saldo a fin de mes, solo en pesos.';
     if (/^m:tb[put]$/.test(id)) return 'BCRA, base monetaria diaria: depósitos del Gobierno nacional en el BCRA (saldo diario; los dólares, expresados en pesos).';
