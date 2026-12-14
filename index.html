@@ -4004,7 +4004,8 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       if (kp && kp.score <= best.score * 1.15) best = kp; FMEM[sig] = best.nm;
     }
     var sigma = Math.sqrt(best.sse / Math.max(1, n - best.p));
-    return { f: best.ev, sigma: sigma, res: best.res, name: (M === 'auto' ? 'Auto: ' : '') + best.nm + (note ? ' · ' + note : '') };
+    var xa_ = Math.min.apply(null, P.map(function (p) { return p.x; })), xb_ = Math.max.apply(null, P.map(function (p) { return p.x; })), pd2 = (xb_ - xa_) * 0.04, ev_ = best.ev; /* fuera del tramo de los bonos, la curva queda plana: nunca se extrapola la forma */
+    return { f: function (d) { return ev_(Math.min(Math.max(d, Math.max(0, xa_ - pd2)), xb_ + pd2)); }, sigma: sigma, res: best.res, name: (M === 'auto' ? 'Auto: ' : '') + best.nm + (note ? ' · ' + note : ''), xr: [Math.min.apply(null, P.map(function (p) { return p.x; })), Math.max.apply(null, P.map(function (p) { return p.x; }))] }; /* xr: el tramo que cubren los bonos que arman la curva (sin los que tienen put) */
   }
   Chart.Interaction.modes.psNear = function (ch, e) { // el punto de instrumento más cercano al mouse (ignora las líneas de la curva)
     var best = null, bd = 1e9; ch.data.datasets.forEach(function (d, i) { if (d.fairPts === undefined) return; var m = ch.getDatasetMeta(i); if (m.hidden) return; m.data.forEach(function (el, j) { var dx = el.x - e.x, dy = el.y - e.y, dd = Math.sqrt(dx * dx + dy * dy); if (dd < bd && dd <= (el.options && el.options.radius || 7) + 8) { bd = dd; best = { element: el, datasetIndex: i, index: j }; } }); });
@@ -4137,7 +4138,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var tx = css('--tx'), bd = css('--bd'), C1 = FAM.fija.c, C0 = rgba(FAM.fija.c, .4); // los colores de cada familia en el resto de la pestaña
     var unit = mt === 'tem' ? 'TEM' : 'TEA', ys = P1.concat(P0, PI, PX).map(function (p) { return p.y; }), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), yp = Math.max((y1 - y0) * .08, mt === 'tem' ? .02 : .3), yst = (function (r) { var e = Math.pow(10, Math.floor(Math.log10(r))), f = r / e; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e; })((y1 - y0 + 2 * yp) / 6); // el eje lo marcan los bonos (lo extrapolado que se va lejos queda cortado), en pasos redondos
     y0 = Math.floor((y0 - yp) / yst) * yst; y1 = Math.ceil((y1 + yp) / yst) * yst;
-    var line = function (pts, c, lbl, dash, both, soft) { if (pts.length < 3) return null; var q = fairFit(pts.map(function (p) { return { x: p.x, y: p.y, k: p.k }; }), pts === P1 || pts === P0 ? (g('psK1') ? g('psK1').value : 'auto') : 'auto'); if (!q) return null; var a = Math.min.apply(null, pts.map(function (p) { return p.x; })), b = Math.max.apply(null, pts.map(function (p) { return p.x; })); // indexados: la misma forma automática que sus tarjetas (con muchos plazos, Nelson-Siegel, que se aplana en los largos y no la arrastra el bono más largo)
+    var line = function (pts, c, lbl, dash, both, soft) { if (pts.length < 3) return null; var q = fairFit(pts.map(function (p) { return { x: p.x, y: p.y, k: p.k }; }), pts === P1 || pts === P0 ? (g('psK1') ? g('psK1').value : 'auto') : 'auto'); if (!q) return null; var a = Math.min.apply(null, pts.map(function (p) { return p.x; })), b = Math.max.apply(null, pts.map(function (p) { return p.x; })); if (q.xr) { a = Math.max(a, q.xr[0]); b = Math.min(b, q.xr[1]); } // indexados: la misma forma automática que sus tarjetas (con muchos plazos, Nelson-Siegel, que se aplana en los largos y no la arrastra el bono más largo)
       var inY = function (p) { return p.y >= y0 && p.y <= y1; }, seg = function (u, v, d, dir) { var D = Array.from({ length: 61 }, function (_, i) { var x = u + (v - u) * i / 60; return { x: x, y: q.f(x) }; });
         if (dir > 0) { var i = D.findIndex(function (p) { return !inY(p); }); if (i >= 0) D = D.slice(0, i); } else if (dir < 0) { var j = D.length - 1; while (j >= 0 && inY(D[j])) j--; D = D.slice(j + 1); } // lo extrapolado se corta cuando sale del gráfico
         return { type: 'line', label: lbl, data: D, borderColor: c, borderWidth: soft ? 1.5 : 2, borderDash: d, pointRadius: 0, fill: false, order: 3, soft: soft }; };
@@ -4940,7 +4941,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     if (pts.length < 3) return null;
     if (grp === 'usd' || CORP(grp)) { var w = ST.axU === 'md' ? 1 : 1 / 365, r = window.curveFitUSD(pts.map(function (p) { return { x: p.x * w, y: p.y }; }), ST.mU, 2); return r ? { f: function (x) { return r.f(x * w); }, name: r.name } : null; } // la curva USD se ajusta en años
     var u = ST.ax === 'md' ? 365 : 1; // las formas de la curva están pensadas en días: la duración modificada se ajusta pasada a días
-    var q = X.fairFit(pts.map(function (p) { return { x: p.x * u, y: p.y, k: p.k }; }), ST.mP); return q ? { f: function (x) { return q.f(x * u); }, name: q.name } : null;
+    var q = X.fairFit(pts.map(function (p) { return { x: p.x * u, y: p.y, k: p.k }; }), ST.mP); return q ? { f: function (x) { return q.f(x * u); }, name: q.name, xr: q.xr && [q.xr[0] / u, q.xr[1] / u] } : null;
   }
   function curveView(rows, grp) {
     var tx = css('--tx'), bd = css('--bd'), card = css('--card'), isUsd = grp === 'usd', ax = isUsd || CORP(grp) ? ST.axU : ST.ax, yrs = ax === 'md';
@@ -4963,6 +4964,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       var fh = S.noFit ? null : fitOf(grp, ph), fa = S.noFit ? null : fitOf(grp, pa); S.fh = fh; S.fa = fa;
       if (fh && fa) {
         var x0 = Math.min.apply(null, ph.map(function (p) { return p.x; })), x1 = Math.max.apply(null, ph.map(function (p) { return p.x; })), N = 80, ch_ = [], ca = [];
+        if (fh.xr) { x0 = Math.max(x0, fh.xr[0]); x1 = Math.min(x1, fh.xr[1]); } /* la curva solo donde hay bonos que la arman: sin extrapolar hasta un bono con put que quedó afuera del ajuste */
         for (var i = 0; i <= N; i++) { var xx = useLog ? x0 * Math.pow(x1 / x0, i / N) : x0 + (x1 - x0) * i / N; ch_.push({ x: xx, y: fh.f(xx) }); ca.push({ x: xx, y: fa.f(xx) }); }
         sets.push({ type: 'line', label: 'Curva ' + AY() + ' · ' + S.n, data: ca, borderColor: rgba(S.c, 0.6), borderDash: [6, 5], borderWidth: 2, pointRadius: 0, fill: false, order: 5 });
         sets.push({ type: 'line', label: 'Curva hoy · ' + S.n, data: ch_, borderColor: S.c, borderWidth: 2.8, pointRadius: 0, fill: false, order: 4 });
