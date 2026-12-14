@@ -17809,7 +17809,9 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     M.style.display = 'flex'; var b = M.querySelector('[data-x]'); if (b) b.focus({ preventScroll: true });
   }
   function draw() {
-    if (!J || !J.trim) return; var A = rows(), usd = ST.m === 'usd', S = A.filter(function (r) { return usd ? r.u === 'USD' : r.u === 'ARS'; }), aj = !usd && ST.aj;
+    if (!J || !J.trim) return; var A = rows(), usd = ST.m === 'usd', isDL = function (r) { return r.c === 'dl' || r.c === 'dualdl'; }, aj = !usd && ST.aj;
+    var fxD = NaN; try { var qx = (PSD.IDX || {}).FX, kx = qx && qx.v ? Math.min(qx.v.length - 1, Math.floor(Date.now() / 864e5) - qx.s) : -1; fxD = kx >= 0 ? qx.v[kx] : NaN; } catch (e) {} if (!(fxD > 0)) fxD = J.fx;
+    var S = A.filter(function (r) { return usd ? r.u === 'USD' && !isDL(r) : r.u === 'ARS' || isDL(r); }).map(function (r) { return !usd && r.u === 'USD' ? Object.assign({}, r, { u: 'ARS', x: r.x * fxD, h: (r.h || []).map(function (e) { return Object.assign({}, e, { x: e.x * fxD, m: e.m == null ? e.m : e.m * fxD }); }), dlx: fxD }) : r; }); // el dollar linked se paga en pesos: va en pesos, al A3500 de hoy
     var tyOf = function (r) { return usd ? r.c : FAM[r.c]; }, tyN = function (t) { return usd ? CL[t][0] : FN[t][0]; }, tys = {}; S.forEach(function (r) { var t = tyOf(r); if (t) tys[t] = 1; }); // el filtro por tipo de deuda: en pesos por familia (tasa fija, CER, TAMAR...), en dólares Globales o Bonares
     if (ST.ty && !tys[ST.ty]) ST.ty = ''; var ord = usd ? ['gd', 'al'] : ['fija', 'cer', 'tamar', 'dual', 'dl'];
     $('outTy').innerHTML = '<option value="">Total</option>' + ord.filter(function (t) { return tys[t]; }).map(function (t) { return '<option value="' + t + '"' + (ST.ty === t ? ' selected' : '') + '>' + tyN(t) + '</option>'; }).join('');
