@@ -11677,7 +11677,7 @@ window.USTX = (function () {
       var a = p[0], b = p[1], A = series(a, spn(a), from), B = series(b, spn(b), from), mb = {}, ma = margin(a), mbm = margin(b), lin = ma && mbm, fa = famK(a), fb = famK(b), mix = fa !== fb || ma !== mbm;
       B.forEach(function (r) { mb[r.t] = r; });
       var ya = function (r, m) { return m ? r.m : r.y; };
-      var d = [], dd = null; A.forEach(function (ra) { var rb = mb[ra.t]; if (!rb) return; var da = ra.D / 365, db = rb.D / 365; dd = [da, db]; if (!(db - da > 7 / 365)) return; // menos de una semana entre duraciones: la forward es puro ruido (entre Lecaps seguidas hay 10 a 20 días; con pocos días se mueve mucho)
+      var d = [], dd = null; A.forEach(function (ra) { var rb = mb[ra.t]; if (!rb) return; var da = ra.D / 365, db = rb.D / 365; dd = [da, db]; if (!(db - da > Math.max(7 / 365, 0.15 * da))) return; /* y al menos 15% de la duración del corto: con 2,3 contra 2,4 años, una diferencia mínima de TIR da forwards de 100% */ // menos de una semana entre duraciones: la forward es puro ruido (entre Lecaps seguidas hay 10 a 20 días; con pocos días se mueve mucho)
         var v = lin ? (rb.m * db - ra.m * da) / (db - da) * 100 : conv(Math.pow(Math.pow(1 + ya(rb, mbm), db) / Math.pow(1 + ya(ra, ma), da), 1 / (db - da)) - 1);
         if (v != null && isFinite(v) && Math.abs(v) < 200) d.push({ x: ra.t, y: v }); });
       var sp = spn(a) || spn(b), c = PAL[i % PAL.length];
@@ -12014,7 +12014,7 @@ window.USTX = (function () {
     P.forEach(function (p) { try {
       var a = p[0], b = p[1], sa = isUsd(a) ? ST.fsp : '', sb = isUsd(b) ? ST.fsp : '', ma = margin(a), mbm = margin(b), lin = ma && mbm, mb = {}, d = [];
       series(b, sb, from).forEach(function (r) { mb[r.t] = r; });
-      series(a, sa, from).forEach(function (ra) { var rb = mb[ra.t]; if (!rb) return; var da = ra.D / 365, db = rb.D / 365; if (!(db - da > 0.08)) return;
+      series(a, sa, from).forEach(function (ra) { var rb = mb[ra.t]; if (!rb) return; var da = ra.D / 365, db = rb.D / 365; if (!(db - da > Math.max(0.08, 0.15 * da))) return;
         var v = lin ? (rb.m * db - ra.m * da) / (db - da) * 100 : conv(Math.pow(Math.pow(1 + (mbm ? rb.m : rb.y), db) / Math.pow(1 + (ma ? ra.m : ra.y), da), 1 / (db - da)) - 1);
         if (v != null && isFinite(v) && Math.abs(v) < 200) d.push({ t: ra.t, y: v }); });
       var n = d.length; if (n < 20 || today - d[n - 1].t > 7) return; // pocos días o sin precio de la última semana
