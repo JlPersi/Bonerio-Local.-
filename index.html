@@ -19322,6 +19322,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     if ((m = /^b:(\d+)/.exec(id))) return 'BCRA, API de estadísticas (serie ' + m[1] + (u ? ', ' + u.toLowerCase() : '') + ').' + (/^(Préstamos|Depósitos)/.test(n) && /millones/i.test(u) ? ' Es un saldo (stock) a cada fecha, no un flujo, y va solo en ' + (/USD|d[oó]lares/i.test(u + n) ? 'dólares.' : 'pesos (no incluye los dólares).') : '') + (c.mo ? ' Mensual: el dato queda en el mes que mide.' : '');
     if (id === 'm:pt' || id === 'm:pm') return 'BCRA, Series principales (hoja Tasas de mercado, Pases entre terceros a 1 día): REPO entre bancos y otros agentes, sin el BCRA. Tasa en TNA y monto diario en millones de pesos. Se publica con unos días de rezago.';
     if (id === 'm:ct' || id === 'm:cm') return 'BCRA, Series principales (hoja Tasas de mercado, Call en pesos hasta 15 días, total): préstamos interbancarios no garantizados. Tasa en TNA y monto diario en millones de pesos. La BAIBAR (solo bancos privados) está en la serie del BCRA.';
+    if (/^da:/.test(id)) return 'API de series de tiempo de datos.gob.ar (serie ' + ((CAT[id] || {}).src || '') + '), con datos del INDEC, Hacienda, Trabajo o ARCA. Es mensual (o trimestral) y suele llegar uno o dos meses después que el informe original.';
     if (id === 'm:otr') return 'BCRA, Series principales (hoja Instrumentos del BCRA, columna «Otros (13)»): saldo diario en millones de pesos. Es el proxy de lo que el BCRA toma de los bancos por REPO y pases: positivo, el BCRA absorbe pesos; negativo, presta más de lo que toma. Se publica con unos días de rezago.';
     if (id === 'm:dtn' || id === 'm:dnac') return 'BCRA, Boletín Estadístico (cuadro de depósitos del sector público): saldo a fin de mes, solo en pesos.';
     if (/^m:tb[put]$/.test(id)) return 'BCRA, base monetaria diaria: depósitos del Gobierno nacional en el BCRA (saldo diario; los dólares, expresados en pesos).';
@@ -19700,7 +19701,11 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
       Object.keys(P).filter(function (k) { return V.t[k]; }).sort().forEach(function (k) { add('Provinciales · precio', 'pv:' + k, k + ' · ' + P[k] + ' · precio', /D$/.test(k) ? 'US$' : '$', function () { return volS(k); }); });
     }).catch(function () { ONSP = true; });
   }
-  function ready(cb) { addBonos(); addVol(); Promise.all([addAcc(), addBcra(), addEmis(), addSal(), addOns(), addFx()]).then(addAdr).then(function () { return null; }).then(function () { opts(); cb && cb(); }); }
+  var DATS = false; function addDatos() { // macro argentina de datos.gob.ar (data/datos_ar.json, scripts/save_datos.py): actividad, precios, sector externo, fiscal y empleo, mensuales o trimestrales
+    if (DATS) return Promise.resolve(); return J('data/datos_ar.json').then(function (o) { if (DATS) return; DATS = true; var S = (o && o.s) || {};
+      Object.keys(S).forEach(function (k) { var x = S[k]; add(x.g, 'da:' + k, x.n + (/trimestral/.test(x.n) ? '' : ' (mensual)'), x.u, function () { return Promise.resolve((x.d || []).map(function (r) { return [bxDayNum(r[0]), +r[1]]; })); }); CAT['da:' + k].mo = 1; CAT['da:' + k].src = x.id; }); }).catch(function () { DATS = true; });
+  }
+  function ready(cb) { addBonos(); addVol(); Promise.all([addAcc(), addBcra(), addEmis(), addSal(), addOns(), addFx(), addDatos()]).then(addAdr).then(function () { return null; }).then(function () { opts(); cb && cb(); }); }
 
   $('gfxC').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
