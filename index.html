@@ -3792,7 +3792,7 @@ const PSOLD = {"INST":{"S16E6":{"k":"cap","f":"fija","iss":20320,"r":[[20469,119
   var LABELS = { id: 'psLabels', afterDatasetsDraw: function (ch) { // un rótulo por instrumento (ticker + diferencia en pb si hay escenario), sin superponerse
     var ctx = ch.ctx, A = ch.chartArea, items = [], pts = [], placed = [], gh = {}, card = css('--card'), tx = css('--tx');
     ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ch.data.datasets.forEach(function (d, i) { if (d.type === 'line' || !d.data.length || !ch.isDatasetVisible(i)) return; ch.getDatasetMeta(i).data.forEach(function (el, j) { if (!isFinite(el.x) || !isFinite(el.y) || el.x < A.left - 2 || el.x > A.right + 2 || el.y < A.top - 2 || el.y > A.bottom + 2) return; pts.push({ x: el.x, y: el.y });
+    ch.data.datasets.forEach(function (d, i) { if (d.type === 'line' || !d.data.length || !ch.isDatasetVisible(i)) return; ch.getDatasetMeta(i).data.forEach(function (el, j) { if (!isFinite(el.x) || !isFinite(el.y) || el.x < A.left - 2 || el.x > A.right + 2 || el.y < A.top - 2 || el.y > A.bottom + 2) return; pts.push({ x: el.x, y: el.y, r: Math.max(8, (el.options && +el.options.radius) || 0) }); // r: el radio real (burbujas de volumen), para que un rótulo no caiga encima de una burbuja grande
       if (d.ghostPts && d.data[j]) gh[d.data[j].k] = { x: el.x, y: el.y, diff: d.data[j].dv != null ? d.data[j].dv : d.data[j].y - d.data[j].y0, pb: d.unitPb, unit: d.unit };
       else if (!d.noLabel && d.data[j] && d.data[j].k && !d.data[j].nl) items.push({ x: el.x, y: el.y, k: d.data[j].k }); }); });
     items.forEach(function (it) { var g = gh[it.k]; it.g = g || null; if (g) { it.top = Math.min(it.y, g.y); it.bot = Math.max(it.y, g.y); it.cy = (it.y + g.y) / 2; } else { it.top = it.bot = it.cy = it.y; } });
@@ -3813,7 +3813,7 @@ const PSOLD = {"INST":{"S16E6":{"k":"cap","f":"fija","iss":20320,"r":[[20469,119
         if (bx < L) s += 600 + (L - bx) * 20; if (bx + w > R) s += 600 + (bx + w - R) * 20; if (by < T) s += 600 + (T - by) * 20; if (by + H > B) s += 600 + (by + H - B) * 20;
         placed.forEach(function (p) { s += inter(box, p) * 8; });
         segs.forEach(function (p) { s += inter(box, p) * 4; });
-        pts.forEach(function (p) { if (Math.abs(p.x - x) < 0.5 && (Math.abs(p.y - it.y) < 0.5 || (it.g && Math.abs(p.y - it.g.y) < 0.5))) return; s += inter(box, { x: p.x - 8, y: p.y - 8, w: 16, h: 16 }) * 6; });
+        pts.forEach(function (p) { if (Math.abs(p.x - x) < 0.5 && (Math.abs(p.y - it.y) < 0.5 || (it.g && Math.abs(p.y - it.g.y) < 0.5))) return; s += inter(box, { x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r }) * 6; });
         if (s < bs) { bs = s; best = { box: box, far: C[c][2] }; if (s < 1) break; }
       }
       var bx = best.box.x, by = best.box.y; placed.push(best.box);
