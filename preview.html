@@ -3409,7 +3409,7 @@ const PSOLD = {"INST":{"S16E6":{"k":"cap","f":"fija","iss":20320,"r":[[20469,119
     [PRICE, HIST].forEach(function (M) { Object.defineProperty(M, k, { get: function () { return M[p[0]]; }, set: function () {}, enumerable: true, configurable: true }); }); });
   function ptsOf(k) {
     var a = HIST[k].slice(), last = a[a.length - 1][0], b = INST[k] && INST[k].put || k; // la especie «al put» toma los precios del bono
-    Object.keys(LOGARS).sort().forEach(function (d) { var t = bxDayNum(d); if (t > last && LOGARS[d][b] != null) a.push([t, LOGARS[d][b]]); });
+    Object.keys(LOGARS).sort().forEach(function (d) { var t = bxDayNum(d); if (t >= last && LOGARS[d][b] != null) { if (t === last) a[a.length - 1] = [t, LOGARS[d][b]]; else a.push([t, LOGARS[d][b]]); } }); // t === last: un bono que se emitió hoy trae en la historia el precio de emisión (100); manda el de la rueda
     return a;
   }
 
@@ -4751,6 +4751,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     }
     for (i = ser.length - 2; i >= 0; i--) if (ser[i][0] === tp) { pv = ser[i]; break; }
     if (pv) return { t1: t1, P1: P1, t0: pv[0], P0: pv[1], src: 'cierre' };
+    if (!ser.slice(0, ci).some(function (p) { return p[0] < t1; })) return { t1: t1, P1: P1, t0: tp, P0: null, src: 'nuevo' }; // emitido hoy (o primera rueda): no hay cierre anterior contra el cual comparar
     var pc = PCT[sym];
     if (pc != null && t1 >= bxToday() - 3 && Math.abs(pc) < 60 && pc > -100) return { t1: t1, P1: P1, t0: tp, P0: P1 / (1 + pc / 100), src: 'data912' };
     for (i = ser.length - 2; i >= 0; i--) if (ser[i][0] < t1) return { t1: t1, P1: P1, t0: ser[i][0], P0: ser[i][1], src: 'previo' };
@@ -4797,7 +4798,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       var ins = X.INST[k], mat = ins.r[ins.r.length - 1][0], ser;
       try { ser = X.ptsOf(k); } catch (e) { return; }
       var pk = pick(ser, ins.put || k); if (!pk) return; if (mat <= bxSettle(pk.t1) || mat < bxToday()) return; // vencido: su último precio es de antes del vencimiento, pero ya no cotiza
-      var y1 = null, y0 = null, u1 = null, u0 = null; try { y1 = X.yieldAt(k, pk.t1, pk.P1); y0 = X.yieldAt(k, pk.t0, pk.P0); u1 = X.durAt(k, pk.t1, pk.P1); u0 = X.durAt(k, pk.t0, pk.P0); } catch (e) {}
+      var y1 = null, y0 = null, u1 = null, u0 = null; try { y1 = X.yieldAt(k, pk.t1, pk.P1); u1 = X.durAt(k, pk.t1, pk.P1); if (pk.P0 > 0) { y0 = X.yieldAt(k, pk.t0, pk.P0); u0 = X.durAt(k, pk.t0, pk.P0); } } catch (e) {}
       var fam = X.famOf(ins), pay = 0, known = true, dcer = fam === 'dual' && ins.r.some(function (rw) { return rw[6] === 'CER'; });
       if (ins.k === 'cpn' || ins.k === 'cerc') pay = payBetween(X.paidFlows(k), pk.t0, pk.t1);
       else if (ins.k === 'tamar' || ins.k === 'dual') { ins.r.forEach(function (rw) { if (rw[0] < mat) { var e = bxExDay(rw[0]); if (e > pk.t0 && e <= pk.t1) known = false; } }); }
@@ -4825,7 +4826,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var hist = ST.n > 1 || ST.b0 || ST.e1 || (typeof mktStarted === 'function' && !mktStarted()); // con varias ruedas (o sin rueda hoy): los cierres guardados en data/volumen.json
     try { if (ST.grp === 'on' && window.ONSQ) rows = rows.concat((hist ? corpHist(window.ONSQ, 'on') : window.ONSQ.vard ? window.ONSQ.vard(later) : []).map(finish)); } catch (e) { console.error('vard ons', e); }
     try { if (ST.grp === 'pv' && window.PVSQ) rows = rows.concat((hist ? corpHist(window.PVSQ, 'pv') : window.PVSQ.vard ? window.PVSQ.vard(later) : []).map(finish)); } catch (e) { console.error('vard pvs', e); } // las ONs se cargan solo si se eligen
-    return dropStale(rows).filter(function (r) { return r.dpct != null && isFinite(r.dpct); }).map(fxOf);
+    return dropStale(rows).filter(function (r) { return r.src === 'nuevo' ? r.y1 != null : r.dpct != null && isFinite(r.dpct); }).map(function (r) { return r.src === 'nuevo' ? r : fxOf(r); }); // los emitidos hoy: en el gráfico y la tabla, sin variación
   }
   function dropStale(a) { /* ONs y provinciales sin cotización reciente (YM1X: último precio de dic-2025): fuera, que no muestren como de hoy un precio viejo */ var m = 0; a.forEach(function (r) { if (CORP(r.grp) && r.t1 > m) m = r.t1; }); return a.filter(function (r) { return !CORP(r.grp) || r.t1 == null || r.t1 >= m - 14; }); }
   function fxOf(r) { // efecto tasa: lo que explica el cambio de tasa (−duración modificada × Δ tasa); efecto tiempo: el resto (devengamiento por el paso del tiempo y, en CER, TAMAR y dólar linked, el ajuste del índice)
@@ -4900,6 +4901,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
   }
 
   function chips(rows) {
+    rows = rows.filter(function (r) { return r.dpct != null; }); // los emitidos hoy no tienen variación
     var up = rows.filter(function (r) { return r.dpct > 0.005; }).length, dn = rows.filter(function (r) { return r.dpct < -0.005; }).length, fl = rows.length - up - dn;
     var best = rows.slice().sort(function (a, b) { return b.dpct - a.dpct; }), mb = best[0], mw = best[best.length - 1];
     var lr = rows.filter(function (r) { return !isShort(r); }), mp = median((lr.length ? lr : rows).map(function (r) { return r.dpb; })), av = mean(rows.map(function (r) { return r.dpct; })), nS = lr.length ? rows.length - lr.length : 0;
@@ -4936,11 +4938,12 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       if (r.pay && r.payKnown) { flag = ' †'; tip = 'Incluye pago de ' + fm(r.pay, 2) + ' (cupón/amortización) entre ' + dfull(r.t0) + ' y ' + dfull(r.t1); }
       else if (r.payKnown === false) { flag = ' ‡'; tip = 'Pagó cupón entre ' + dfull(r.t0) + ' y ' + dfull(r.t1) + ': la caída incluye el pago (no se descuenta)'; }
       var common = r.t0 === c0 ? '' : '<span class="vdsup" title="Comparado contra el ' + dfull(r.t0) + '">vs ' + dstr(r.t0) + '</span>';
+      if (r.src === 'nuevo') common = '<span class="vdsup" title="Emitido hoy: no tiene cierre anterior">nuevo</span>';
       if (r.src === 'data912') common = '<span class="vdsup" title="Cierre anterior no guardado: se usó la variación diaria que informa data912">d912</span>';
       var gl = r.grp === 'on' ? 'ON · ' + (r.em || '—') : r.grp === 'pv' ? 'Provincial · ' + (r.em || '—') : r.grp === 'usd' ? 'USD · ' + (r.law === 'NY' ? 'Ley NY' : r.law === 'BOP' ? 'BOPREAL' : 'Ley local') : GN[r.grp] || r.grp;
       var dpb = r.dpb == null ? 'n/a' : sg(r.dpb, 0);
       h += '<tr><td class="k">' + r.k + (r.star ? ' *' : '') + '</td><td class="l" style="color:var(--mu)">' + gl + '</td><td class="l" style="color:var(--mu)">' + dfull(r.mat).slice(0, 5) + '/' + String(bxDayStr(r.mat).slice(2, 4)) + '</td>' +
-        '<td>' + fm(r.P0, 2) + common + '</td><td>' + fm(r.P1, 2) + '</td><td style="color:' + col + ';font-weight:700" title="' + tip + '">' + sg(r.dpct, 2) + '%' + flag + '</td>' + (ST.fx ? '<td style="color:' + dcol(r.eT, 0.005) + '">' + (r.eT == null ? 'n/a' : sg(r.eT, 2) + '%') + '</td><td style="color:' + dcol(r.eR, 0.005) + '">' + (r.eR == null ? 'n/a' : sg(r.eR, 2) + '%') + '</td>' : '') +
+        '<td>' + (r.P0 == null ? '—' : fm(r.P0, 2)) + common + '</td><td>' + fm(r.P1, 2) + '</td><td style="color:' + col + ';font-weight:700" title="' + tip + '">' + (r.dpct == null ? '—' : sg(r.dpct, 2) + '%') + flag + '</td>' + (ST.fx ? '<td style="color:' + dcol(r.eT, 0.005) + '">' + (r.eT == null ? 'n/a' : sg(r.eT, 2) + '%') + '</td><td style="color:' + dcol(r.eR, 0.005) + '">' + (r.eR == null ? 'n/a' : sg(r.eR, 2) + '%') + '</td>' : '') +
         '<td><div class="vdb"><i style="' + bar + '"></i></div></td><td class="l" style="color:var(--mu)">' + r.yl + '</td><td>' + (r.y0 == null ? 'n/a' : fm(r.y0, 2) + '%') + '</td><td>' + (r.y1 == null ? 'n/a' : fm(r.y1, 2) + '%') + '</td>' +
         '<td style="color:' + (r.dpb == null || isShort(r) ? 'var(--mu)' : dcol(-r.dpb, 0.5)) + ';font-weight:700"' + (isShort(r) ? ' title="Vence en ' + r.days + ' días: con tan poco plazo, 0,01% de precio mueve la tasa decenas o cientos de pb; no se compara con el resto"' : '') + '>' + dpb + (isShort(r) ? '<span class="vdsup">&lt;30 d</span>' : '') + '</td></tr>';
     });
@@ -4956,8 +4959,8 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
   }
   function curveView(rows, grp) {
     var tx = css('--tx'), bd = css('--bd'), card = css('--card'), isUsd = grp === 'usd', ax = isUsd || CORP(grp) ? ST.axU : ST.ax, yrs = ax === 'md';
-    if (ax !== 'plazo') rows = rows.map(function (r) { return Object.assign({}, r, { x0: xaxVal(ax, r.x0, r.mac0, r.md0), x1: xaxVal(ax, r.x1, r.mac1, r.md1) }); });
-    var good = rows.filter(function (r) { return r.x0 != null && r.x1 != null && r.y0 != null && r.y1 != null && isFinite(r.x1) && r.x1 > 0 && (isUsd || r.days >= 3); });
+    if (ax !== 'plazo') rows = rows.map(function (r) { var x1 = xaxVal(ax, r.x1, r.mac1, r.md1); return Object.assign({}, r, { x0: r.src === 'nuevo' ? x1 : xaxVal(ax, r.x0, r.mac0, r.md0), x1: x1 }); }); /* los emitidos hoy no tienen duración de ayer */
+    var good = rows.filter(function (r) { return r.x0 != null && r.x1 != null && (r.y0 != null || r.src === 'nuevo') && r.y1 != null && isFinite(r.x1) && r.x1 > 0 && (isUsd || r.days >= 3); });
     var nTf = good.filter(function (r) { return r.dualTf; }); good = good.filter(function (r) { return !r.dualTf; }); // TTD26 (dual tasa fija / TAMAR) se mide por TEA, no por margen sobre TAMAR: no entra al gráfico de duales ni a su curva
     var nOut = 0; if (CORP(grp)) { var g0 = good.length; good = good.filter(function (r) { return r.y0 > -5 && r.y0 < 30 && r.y1 > -5 && r.y1 < 30; }); nOut = g0 - good.length; } // ONs con TIR fuera de -5% a 30%: precios sin referencia que aplastan la escala
     var nShort = good.filter(isShort).length; if (ST.sh === 'hide' && good.length - nShort >= 2) good = good.filter(function (r) { return !isShort(r); }); else nShort = 0; // nShort: cuántos quedaron afuera
@@ -4971,7 +4974,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var sets = [], hoy = [], ayer = [], hc = [], hs = [], shifts = [];
     SER.forEach(function (S) {
       var rf = S.r; S.nEx = 0; // la curva usa también los cortos (menos de 30 días): siguen en gris porque su variación en pb es ruidosa
-      var ph = rf.map(function (r) { return { x: r.x1, y: r.y1, k: r.k + (r.star ? ' *' : '') }; }), pa = rf.map(function (r) { return { x: r.x0, y: r.y0, k: r.k + (r.star ? ' *' : '') }; });
+      var ph = rf.filter(function (r) { return r.y0 != null; }).map(function (r) { return { x: r.x1, y: r.y1, k: r.k + (r.star ? ' *' : '') }; }), /* las dos curvas con los mismos bonos: los emitidos hoy no entran (si no, el desplazamiento mezcla bonos nuevos) */ pa = rf.filter(function (r) { return r.y0 != null; }).map(function (r) { return { x: r.x0, y: r.y0, k: r.k + (r.star ? ' *' : '') }; }); // los emitidos hoy no tienen curva de ayer
       var fh = S.noFit ? null : fitOf(grp, ph), fa = S.noFit ? null : fitOf(grp, pa); S.fh = fh; S.fa = fa;
       if (fh && fa) {
         var x0 = Math.min.apply(null, ph.map(function (p) { return p.x; })), x1 = Math.max.apply(null, ph.map(function (p) { return p.x; })), N = 80, ch_ = [], ca = [];
@@ -4985,7 +4988,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       S.r.forEach(function (r, i) {
         var d = r.dpb == null ? 0 : r.dpb, sh = isShort(r), c = sh ? NE : d < -0.5 ? GR : d > 0.5 ? RD : NE;
         var kn = r.k + (r.star ? ' *' : ''); hoy.push({ x: r.x1, y: r.y1, k: kn, y0: r.y0, dv: d / 100, p: r.dpct, eT: r.eT, eR: r.eR, sh: sh, m: BUB ? montoOf(r.k, BUB) : null }); hc.push(c); hs.push(r.star ? 'triangle' : S.st);
-        ayer.push({ x: r.x0, y: r.y0, k: kn, dv: d / 100, y0: r.y1 });
+        if (r.y0 != null) ayer.push({ x: r.x0, y: r.y0, k: kn, dv: d / 100, y0: r.y1 });
       });
     });
     if (CORP(grp) && hoy.length > 25 && !(EMV[grp] && EMV[grp].length)) { /* con empresas elegidas se rotulan todas */ var TN = +(ST.top == null ? 12 : ST.top), top = hoy.filter(function (p) { return !p.sh; }).sort(function (a, b) { return Math.abs(b.dv) - Math.abs(a.dv); }).slice(0, TN > 0 ? TN : 20); hoy.forEach(function (p, i) { if (top.indexOf(p) < 0) { p.nl = 1; if (TN > 0) { p.dim = 1; ayer[i].dim = 1; hc[i] = rgba(hc[i], 0.28); } } }); } // con muchas ONs: se destacan las que más se movieron (rótulo, marca de antes y línea); el resto, tenue
@@ -5007,7 +5010,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var cvE = document.getElementById('vdChart'), inAmp = !!cvE.closest('#ampOv'), HRP = { id: 'vdHrp', afterInit: function (ch) { if (inAmp) ch.$amp = 1; } }; // ampliado: el gráfico se rearma con los precios en vivo y conserva la marca
     CH = new Chart(cvE.getContext('2d'), { type: 'scatter', data: { datasets: sets }, plugins: [X.LABELS, LINK, HRP], options: {
       responsive: true, maintainAspectRatio: false, animation: false, devicePixelRatio: Math.max(window.devicePixelRatio || 1, 2), layout: { padding: { right: 28, top: inAmp ? 40 : 6 } }, interaction: { mode: 'nearest', intersect: true },
-      plugins: { legend: { display: false }, tooltip: { filter: function (it) { return it.dataset.tip; }, callbacks: { label: function (c) { var r = c.raw; return [r.k + ': ' + fm(r.y, 2) + '% hoy · ' + fm(r.y0, 2) + '% ' + AY(), sg(r.dv * 100, 0) + ' pb · precio ' + sg(r.p, 2) + '%'].concat(ST.fx && r.eT != null ? ['Efecto tiempo ' + sg(r.eT, 2) + '% · efecto tasa ' + sg(r.eR, 2) + '%'] : []).concat(r.m != null ? ['Operado: $ ' + fm(r.m / 1e6, r.m >= 1e8 ? 0 : 1) + ' M'] : []); } } } },
+      plugins: { legend: { display: false }, tooltip: { filter: function (it) { return it.dataset.tip; }, callbacks: { label: function (c) { var r = c.raw; return (r.y0 == null ? [r.k + ': ' + fm(r.y, 2) + '% hoy', 'Emitido hoy: sin cierre anterior para comparar'] : [r.k + ': ' + fm(r.y, 2) + '% hoy · ' + fm(r.y0, 2) + '% ' + AY(), sg(r.dv * 100, 0) + ' pb · precio ' + sg(r.p, 2) + '%']).concat(ST.fx && r.eT != null ? ['Efecto tiempo ' + sg(r.eT, 2) + '% · efecto tasa ' + sg(r.eR, 2) + '%'] : []).concat(r.m != null ? ['Operado: $ ' + fm(r.m / 1e6, r.m >= 1e8 ? 0 : 1) + ' M'] : []); } } } },
       scales: { x: useLog ? { type: 'logarithmic', title: { display: true, text: xaxTitle(ax, true), color: tx }, ticks: { color: tx, callback: function (v) { return fm(v, 0); } }, afterBuildTicks: logTicks, grid: { color: bd } }
         : { title: { display: true, text: xaxTitle(ax), color: tx }, ticks: { color: tx, callback: function (v) { return fm(v, yrs ? 1 : 0); } }, grid: { color: bd }, min: 0, grace: '6%' },
         y: { title: { display: true, text: yl, color: tx }, ticks: { color: tx, callback: function (v) { return fm(v, 1) + '%'; } }, grid: { color: bd }, grace: '6%' } } } });
