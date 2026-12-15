@@ -5200,15 +5200,16 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   /* ---------- universo de la familia ---------- */
-  function universe(fam) {
+  function universe(fam, spx) { // spx: la especie de los bonos en dólares (D MEP, C cable); si no, la que está elegida en la Tabla
     var out = [], q = window.PXQ || {};
     if (fam === 'usd') {
-      var s = day(document.getElementById('d0').value), sp = especie;
+      var s = day(document.getElementById('d0').value), sp = spx || especie;
       B.forEach(function (b) {
-        var fl = bxFullFlows(b).filter(function (f) { return f[0] > s; }); if (!fl.length || !(b.p > 0)) return;
-        var y = solve(function (r) { return bxPv(fl, s, r) - b.p; }, -.5, 5); if (y == null) return;
+        var px = sp === especie ? b.p : (q[b.k + sp] || {}).c; /* la otra especie: su último precio (el de la Tabla es el de la especie elegida ahí) */
+        var fl = bxFullFlows(b).filter(function (f) { return f[0] > s; }); if (!fl.length || !(px > 0)) return;
+        var y = solve(function (r) { return bxPv(fl, s, r) - px; }, -.5, 5); if (y == null) return;
         var mat = fl[fl.length - 1][0], qq = q[b.k + sp] || {};
-        var du = bxDur(fl, s, y); out.push({ k: b.k, fam: 'usd', grp: b.k.indexOf('GD') === 0 ? 'NY' : 'Local', P: b.p, bid: qq.bid, ask: qq.ask, qb: qq.qb, qa: qq.qa, fl: fl, s: s, mat: mat, d: mat - s, tea: y, nat: y * 100, mac: du && du.mac, mdur: du && du.md });
+        var du = bxDur(fl, s, y); out.push({ k: b.k, fam: 'usd', grp: b.k.indexOf('GD') === 0 ? 'NY' : 'Local', P: px, sp: sp, bid: qq.bid, ask: qq.ask, qb: qq.qb, qa: qq.qa, fl: fl, s: s, mat: mat, d: mat - s, tea: y, nat: y * 100, mac: du && du.mac, mdur: du && du.md });
       });
       return out;
     }
@@ -5427,7 +5428,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       detail(A, Bb); ranking();
     } catch (e) { console.error('rot', e); var d = document.getElementById('rtDet'); if (d) d.textContent = 'Error: ' + e.message; }
   }
-  window.ROTX = { uni: function (f) { try { return universe(f); } catch (e) { return []; } }, scan: function () { // para el Inicio: los pares que convienen y el desvío de cada bono contra su curva, con la configuración por defecto y el filtro de liquidez
+  window.ROTX = { uni: function (f, sp) { try { return universe(f, sp); } catch (e) { return []; } }, scan: function () { // para el Inicio: los pares que convienen y el desvío de cada bono contra su curva, con la configuración por defecto y el filtro de liquidez
     var VM = window.VOLX && window.VOLX.adtv, minV = ST.minV * 1e6, liq = function (o) { return !VM || (VM[o.k] || 0) >= minV; }, rows = [], res = [], keep = FIT;
     try { ['fija', 'cer', 'tamar', 'dl', 'usd'].forEach(function (f) { var u; try { u = universe(f); fits(u); } catch (e) { return; } u = u.filter(liq);
       u.forEach(function (o) { if (o.res != null) res.push({ k: o.k, fam: f, res: o.res * 100, d: o.d }); });
@@ -8426,19 +8427,31 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       '<p class="qs" style="margin:0 0 14px">Si el CER rinde menos en términos reales que el Bonar en dólares, el mercado espera que el oficial suba menos que la inflación: esa diferencia, a igual duración, es la apreciación real que deja indiferente entre los dos.</p>' +
       '<div id="prtL" style="border-left:3px solid var(--ac);background:rgba(161,161,170,.06);border-radius:0 10px 10px 0;padding:10px 14px;font-size:15px;line-height:1.55;color:var(--tx);margin-bottom:12px"></div>' +
       '<div id="prtK" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:16px"></div>' +
-      '<div style="border:1px solid var(--bd);border-radius:12px;padding:14px 14px 10px;background:var(--bg)"><p style="margin:0 0 2px;font-weight:600;color:var(--tx);font-size:14px">TIR real del CER y TIR en dólares de los Bonares, por duración</p><p style="margin:0 0 8px;color:var(--mu);font-size:12px">La distancia entre las dos curvas es la apreciación real del oficial que el mercado descuenta en cada plazo.</p><div class="chart-wrap" style="height:340px"><canvas id="prtC"></canvas></div></div>' +
+      '<div class="ctl sxc" data-html2canvas-ignore="true" style="margin:0 0 12px;align-items:flex-end"><label title="A qué dólar se valúan los Bonares: MEP (especie D) o cable (especie C)">Bonares en<span class="seg" id="prtSp"><button type="button" data-v="D">MEP</button><button type="button" data-v="C">Cable</button></span></label></div>' +
+      '<p style="margin:0 0 8px;color:var(--mu);font-size:13px"><b style="color:var(--tx)">TIR real del CER y TIR en dólares de los Bonares, por duración.</b> La zona entre las dos curvas es la variación real del oficial que el mercado descuenta en cada plazo (roja: apreciación).</p><div class="chart-wrap" style="position:relative;height:clamp(380px,30vw,480px)"><canvas id="prtC"></canvas></div>' +
       '<div id="prtT" style="overflow-x:auto;margin-top:14px"></div><div id="prtN" class="qs" style="margin-top:12px;line-height:1.6"></div>';
-    host.appendChild(d); return true;
+    host.appendChild(d);
+    d.addEventListener('click', function (e) { var b = e.target.closest('#prtSp [data-v]'); if (!b) return; SP = b.getAttribute('data-v'); try { localStorage.setItem('prtSp', SP); } catch (x) { } draw(); });
+    return true;
+  }
+  var SP = 'D'; try { SP = localStorage.getItem('prtSp') || 'D'; } catch (e) { }
+  function robust(L, x, y, fit) { // la curva sin los que quedan muy lejos (más de 3 desvíos medianos): un bono raro la aplanaba entera (AO27 a 2,6% dejaba los Bonares planos)
+    var q = fit(L, x, y); if (!q || L.length < 6) return { q: q, out: {} };
+    var rs = L.map(function (o) { return y(o) - q.f(x(o)); }), ab = rs.map(Math.abs).sort(function (a, b) { return a - b; }), mad = ab[ab.length >> 1] || 0, out = {};
+    L.forEach(function (o, i) { if (Math.abs(rs[i]) > 3 * Math.max(mad, 0.5)) out[o.k] = 1; });
+    var K = L.filter(function (o) { return !out[o.k]; }); if (!Object.keys(out).length || K.length < 4) return { q: q, out: {} };
+    var q2 = fit(K, x, y); return q2 ? { q: q2, out: out } : { q: q, out: {} };
   }
   function draw() {
     if (!mount() || typeof Chart === 'undefined' || !window.ROTX || !window.PSX || !window.PSX.fairFit) return false;
-    var U = window.ROTX.uni('usd').filter(function (o) { return o.grp === 'Local' && o.mdur > 0.3 && o.nat != null && isFinite(o.nat) && o.nat > 0 && o.nat < 60; }),
+    [].forEach.call(document.querySelectorAll('#prtSp [data-v]'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === SP); });
+    var U = window.ROTX.uni('usd', SP).filter(function (o) { return o.grp === 'Local' && o.mdur > 0.3 && o.nat != null && isFinite(o.nat) && o.nat > 0 && o.nat < 60; }),
       C = window.ROTX.uni('cer').filter(function (o) { return o.mdur > 0.3 && o.nat != null && isFinite(o.nat) && Math.abs(o.nat) < 40; }),
       F = window.ROTX.uni('fija').filter(function (o) { return o.d >= 21 && o.nat != null && isFinite(o.nat); });
     if (U.length < 3 || C.length < 3) return false;
     var fit = function (L, x, y) { try { return window.PSX.fairFit(L.map(function (o) { return { x: x(o), y: y(o), k: o.k }; }), 'auto'); } catch (e) { return null; } };
     var md = function (o) { return o.mdur * 365; };
-    var qU = fit(U, md, function (o) { return o.nat; }), qC = fit(C, md, function (o) { return o.nat; }); if (!qU || !qC) return false;
+    var nat = function (o) { return o.nat; }, rU = robust(U, md, nat, fit), rC = robust(C, md, nat, fit), qU = rU.q, qC = rC.q, OUT = Object.assign({}, rU.out, rC.out); if (!qU || !qC) return false;
     var cx0 = Math.min.apply(null, C.map(function (o) { return o.mdur; })), cx1 = Math.max.apply(null, C.map(function (o) { return o.mdur; }));
     var cerAt = function (m) { return m >= cx0 - 0.1 && m <= cx1 + 0.3 ? qC.f(Math.min(cx1, Math.max(cx0, m)) * 365) : null; };
     var apr = function (cer, usd) { return cer == null || usd == null ? null : ((1 + cer / 100) / (1 + usd / 100) - 1) * 100; };
@@ -8454,20 +8467,32 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var kp = function (t, v, s, c) { return '<div style="border:1px solid var(--bd);border-radius:10px;padding:9px 12px;min-width:0"><small style="display:block;color:var(--mu);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px">' + t + '</small><b style="display:block;font-size:19px;font-variant-numeric:tabular-nums;margin-top:2px' + (c ? ';color:' + c : '') + '">' + v + '</b><span style="display:block;color:var(--mu);font-size:11.5px">' + s + '</span></div>'; };
     $('prtK').innerHTML = kp('Bonar a 1 año', pc(b1, 2), 'TIR en dólares · curva de Bonares') + kp('CER a 1 año', pc(c1, 2), 'TIR real · curva CER') + kp('Variación real implícita', a1 == null ? '—' : sg(a1, 1) + '%', 'del oficial en 12 meses · (1 + CER) ÷ (1 + Bonar) − 1', a1 == null ? '' : a1 < 0 ? '#ff6b8b' : '#34d399') +
       kp('Dólar de equilibrio 12 m', eq ? '$ ' + nf(eq, 0) : '—', eq ? 'oficial hoy $ ' + nf(fx, 0) + ' · inflación esperada ' + pc(inf12, 1) + ' (' + sg((eq / fx - 1) * 100, 1) + '% nominal)' : 'sin inflación esperada');
-    // gráfico
-    var smooth = function (q, a, b) { var r = []; for (var i = 0; i <= 60; i++) { var x = a + (b - a) * i / 60; r.push({ x: x, y: q.f(x * 365) }); } return r; };
+    // gráfico: las dos curvas, la zona entre ellas (roja si el oficial tiene que apreciarse, verde si depreciarse) y cada bono con su nombre
+    var smooth = function (q, a, b, n) { var r = []; n = n || 80; for (var i = 0; i <= n; i++) { var x = a + (b - a) * i / n; r.push({ x: x, y: q.f(x * 365) }); } return r; };
     var ux0 = Math.min.apply(null, U.map(function (o) { return o.mdur; })), ux1 = Math.max.apply(null, U.map(function (o) { return o.mdur; }));
     var tx = css('--tx') || '#ddd', bd = css('--bd') || 'rgba(128,128,128,.2)', mu = css('--mu') || '#a1a1aa';
-    var lbl = { id: 'prtLbl', afterDatasetsDraw: function (ch) { var c = ch.ctx; c.save(); c.font = '600 11px Inter,system-ui,sans-serif'; c.textAlign = 'left'; ch.data.datasets.forEach(function (d, i) { if (!d.lbl) return; ch.getDatasetMeta(i).data.forEach(function (p, k) { var r = d.data[k]; if (r && r.k) { c.fillStyle = d.borderColor; c.fillText(r.k, p.x + 7, p.y - 6); } }); }); c.restore(); } };
+    var o0 = Math.max(ux0, cx0), o1 = Math.min(ux1, cx1), ov = o1 > o0 + 0.05, gb = ov ? smooth(qU, o0, o1, 60) : [], gc = ov ? smooth(qC, o0, o1, 60) : [];
+    var lbl = { id: 'prtLbl', afterDatasetsDraw: function (ch) { // nombres sin pisarse: si choca con otro, prueba abajo, a la izquierda; si no entra, no se escribe (está en el tooltip)
+      var c = ch.ctx, A = ch.chartArea, boxes = []; c.save(); c.font = '600 11px Inter,system-ui,sans-serif'; c.textBaseline = 'middle';
+      ch.data.datasets.forEach(function (d, i) { if (!d.lbl || ch.getDatasetMeta(i).hidden) return; ch.getDatasetMeta(i).data.forEach(function (p, k) { var r = d.data[k]; if (!r || !r.k) return; var w = c.measureText(r.k).width, h = 13;
+        var tries = [[p.x + 7, p.y - 9], [p.x + 7, p.y + 9], [p.x - 7 - w, p.y - 9], [p.x - 7 - w, p.y + 9]], ok = null;
+        tries.some(function (t) { var b = [t[0], t[1] - h / 2, t[0] + w, t[1] + h / 2]; if (b[0] < A.left || b[2] > A.right || b[1] < A.top || b[3] > A.bottom) return false; if (boxes.some(function (z) { return b[0] < z[2] && b[2] > z[0] && b[1] < z[3] && b[3] > z[1]; })) return false; ok = t; boxes.push(b); return true; });
+        if (ok) { c.fillStyle = r.out ? mu : d.borderColor; c.textAlign = 'left'; c.fillText(r.k, ok[0], ok[1]); } }); });
+      c.restore(); } };
+    var pt = function (L, col, sty, r0) { return L.map(function (o) { return { x: o.mdur, y: o.nat, k: o.k, out: !!OUT[o.k] }; }); };
     var ds = [
-      { type: 'line', label: 'Curva Bonares (TIR en USD)', data: smooth(qU, ux0, ux1), borderColor: C_B, borderWidth: 2, pointRadius: 0, fill: false, tension: 0 },
-      { type: 'line', label: 'Curva CER (TIR real)', data: smooth(qC, cx0, cx1), borderColor: C_C, borderWidth: 2, pointRadius: 0, fill: false, tension: 0 },
-      { type: 'scatter', label: 'Bonares', lbl: 1, data: U.map(function (o) { return { x: o.mdur, y: o.nat, k: o.k }; }), borderColor: C_B, backgroundColor: C_B, pointRadius: 5, pointStyle: 'rectRot' },
-      { type: 'scatter', label: 'CER', lbl: 1, data: C.map(function (o) { return { x: o.mdur, y: o.nat, k: o.k }; }), borderColor: C_C, backgroundColor: C_C, pointRadius: 4 }];
+      { type: 'line', label: 'Curva Bonares (TIR en USD, ' + (SP === 'C' ? 'cable' : 'MEP') + ')', data: smooth(qU, ux0, ux1), borderColor: C_B, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0.3, order: 2 },
+      { type: 'line', label: 'Curva CER (TIR real)', data: smooth(qC, cx0, cx1), borderColor: C_C, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0.3, order: 2 },
+      { type: 'line', label: 'zona', data: gb, borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: { target: 3, above: 'rgba(255,107,139,.16)', below: 'rgba(52,211,153,.14)' } /* Bonar arriba del CER: el oficial tiene que apreciarse (rojo) */, tension: 0.3, order: 3, $z: 1 },
+      { type: 'line', label: 'zona2', data: gc, borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0.3, order: 3, $z: 1 },
+      { type: 'scatter', label: 'Bonares', lbl: 1, data: pt(U), borderColor: C_B, backgroundColor: U.map(function (o) { return OUT[o.k] ? 'transparent' : C_B + 'cc'; }), borderWidth: 1.5, pointRadius: 6, pointHoverRadius: 8, pointStyle: 'rectRot', order: 1 },
+      { type: 'scatter', label: 'CER', lbl: 1, data: pt(C), borderColor: C_C, backgroundColor: C.map(function (o) { return OUT[o.k] ? 'transparent' : C_C + 'cc'; }), borderWidth: 1.5, pointRadius: 5, pointHoverRadius: 7, order: 1 }];
+    var ys = U.concat(C).map(function (o) { return o.nat; }), ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys), ypd = Math.max(0.8, (yhi - ylo) * 0.08), xmax = Math.ceil(Math.max(ux1, cx1) + 0.3), yst = [1, 2, 5, 10].filter(function (z) { return (yhi - ylo + 2 * ypd) / z <= 8; })[0] || 20, y0 = Math.floor((ylo - ypd) / yst) * yst, y1 = Math.ceil((yhi + ypd) / yst) * yst;
     if (CH) CH.destroy();
-    CH = new Chart($('prtC').getContext('2d'), { data: { datasets: ds }, plugins: [lbl], options: { responsive: true, maintainAspectRatio: false, animation: false,
-      plugins: { legend: { labels: { color: tx, usePointStyle: true, boxWidth: 10, filter: function (it) { return it.datasetIndex < 2; } } }, tooltip: { callbacks: { label: function (c) { var r = c.raw; return (r.k ? r.k + ': ' : c.dataset.label + ': ') + nf(r.y, 2) + '% · MD ' + nf(r.x, 2); } } } },
-      scales: { x: { type: 'linear', min: 0, title: { display: true, text: 'Duración modificada (años)', color: tx }, ticks: { color: tx }, grid: { color: bd } }, y: { title: { display: true, text: 'TIR (%)', color: tx }, ticks: { color: tx, callback: function (v) { return nf(v, 0) + '%'; } }, grid: { color: bd } } } } });
+    CH = new Chart($('prtC').getContext('2d'), { data: { datasets: ds }, plugins: [lbl], options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { right: 16, top: 6 } }, interaction: { mode: 'nearest', intersect: true },
+      plugins: { legend: { labels: { color: tx, usePointStyle: true, boxWidth: 8, filter: function (it, cd) { return it.datasetIndex < 2; } } }, tooltip: { filter: function (it) { return !it.dataset.$z && !!it.raw.k; }, callbacks: { label: function (c) { var r = c.raw; return r.k + ': ' + nf(r.y, 2) + '% · MD ' + nf(r.x, 2) + (r.out ? ' (fuera de la curva)' : ''); } } } },
+      scales: { x: { type: 'linear', min: 0, max: xmax, title: { display: true, text: 'Duración modificada (años)', color: mu }, ticks: { color: mu, stepSize: 1 }, grid: { display: false }, border: { color: bd } },
+        y: { min: y0, max: y1, title: { display: true, text: 'TIR (%)', color: mu }, ticks: { color: mu, stepSize: yst, callback: function (v) { return nf(v, 0) + '%'; } }, grid: { color: function (c) { return c.tick && c.tick.value === 0 ? 'rgba(161,161,170,.6)' : 'rgba(161,161,170,.12)'; } }, border: { display: false } } } } });
     // tabla
     var th = 'style="padding:6px 9px;text-align:right;color:var(--mu);font-size:12px;border-bottom:1px solid var(--bd);white-space:nowrap"', td = 'style="padding:6px 9px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"';
     $('prtT').innerHTML = '<table style="border-collapse:collapse;width:100%;font-size:13.5px"><thead><tr><th ' + th.replace('right', 'left') + '>Bonar</th><th ' + th + '>MD</th><th ' + th + '>TIR en USD</th><th ' + th + '>CER real (curva, misma MD)</th><th ' + th + '>Diferencial (pp)</th><th ' + th + '>Variación real implícita del oficial (anual)</th></tr></thead><tbody>' +
@@ -8476,7 +8501,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       '<li><b style="color:var(--tx)">La cuenta</b>: con US$ 100 comprás un Bonar o los pasás a pesos y comprás un CER. Para terminar con los mismos dólares, el oficial tiene que moverse (1 + CER real) ÷ (1 + TIR del Bonar) − 1 por encima de la inflación. Negativo: el oficial tiene que subir <i>menos</i> que los precios (apreciación real).</li>' +
       '<li><b style="color:var(--tx)">Dólar de equilibrio</b> = oficial de hoy × (1 + inflación esperada) × (1 + variación real implícita). La inflación esperada es el breakeven a 12 meses entre la curva de Lecaps y la de CER.</li>' +
       '<li><b style="color:var(--tx)">El matiz</b>: el Bonar tiene riesgo de pago en dólares (una reestructuración) que el CER casi no tiene, porque el Tesoro siempre puede pagar pesos. Parte del diferencial es esa prima de crédito: la apreciación que se espera de verdad es algo menor. Para la devaluación sin riesgo de crédito de por medio, mirá arriba Lecap contra dollar linked.</li>' +
-      '<li><b style="color:var(--tx)">Qué entra</b>: Bonares de ley local con más de 0,3 años de duración y CER con más de 0,3 años; las curvas son las ajustadas de cada familia y la comparación es a la misma duración modificada.</li></ul>';
+      '<li><b style="color:var(--tx)">Qué entra</b>: Bonares de ley local con más de 0,3 años de duración, valuados al dólar ' + (SP === 'C' ? 'cable (especie C)' : 'MEP (especie D)') + ', y CER con más de 0,3 años; las curvas son las ajustadas de cada familia y la comparación es a la misma duración modificada.' + (Object.keys(OUT).length ? ' Quedan fuera de la curva, por estar muy lejos del resto (punto hueco): ' + Object.keys(OUT).join(', ') + '.' : '') + '</li></ul>';
     return true;
   }
   var tries = 0, go = function () { if (!$('expd') || !$('expd').classList.contains('active')) return; if (!draw() && tries++ < 25) setTimeout(go, 1200); };
