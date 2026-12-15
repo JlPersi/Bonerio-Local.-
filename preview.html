@@ -5042,6 +5042,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
   }
   var VUS = null, VCU = '$ ', VTX = function () { return VUS ? 'Monto en dólares de la especie ' + (VUS === 'C' ? 'Cable (C)' : 'MEP (D)') + '; cambia con MEP / CCL.' : 'Monto en pesos; las especies en dólares, al MEP o al CCL de AL30.'; };
   function montoOf(k, V) { // en pesos, sumando las especies del bono; las de dólares al MEP o CCL de AL30 (o GD30) de esa rueda
+    k = String(k).replace(/·put$/, ''); // la especie «al put» es el mismo bono
     var vu = ST.grp === 'usd' ? (typeof especie !== 'undefined' && especie === 'C' ? 'C' : 'D') : null; if (vu) { var u = V[k + vu]; return u && u.e > 0 ? u.e : 0; }
     var fx = function (s) { var a = V.AL30, b = V['AL30' + s]; if (!(a && b && a.c > 0 && b.c > 0)) { a = V.GD30; b = V['GD30' + s]; } return a && b && a.c > 0 && b.c > 0 ? a.c / b.c : null; };
     var m = 0; [['', 1], ['D', fx('D')], ['C', fx('C')]].forEach(function (p) { var o = V[k + p[0]]; if (o && o.e > 0 && p[1]) m += o.e * p[1]; }); return m;
@@ -5051,7 +5052,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var hs = document.getElementById('vdVolH'); hs.style.display = 'none'; if (!hs.onclick) hs.onclick = function (e) { var b = e.target.closest('button[data-vh]'); if (b) { ST.vh = b.getAttribute('data-vh'); render(); } }; // con la rueda abierta: a la misma hora o contra toda la rueda anterior
     var el = document.getElementById('vdVolS'), tx = css('--tx'), bd = css('--bd'), mu = css('--mu'), ac = css('--ac'); if (CV) { CV.destroy(); CV = null; }
     if (!VJ) { el.textContent = vjAsk ? 'Cargando el volumen…' : 'No se pudo leer la serie de volumen.'; return; }
-    rows = rows.slice().sort(function (a, b) { return a.x1 - b.x1; });
+    rows = rows.filter(function (r) { return !/·put$/.test(r.k) || !rows.some(function (q) { return q.k + '·put' === r.k; }); }).slice().sort(function (a, b) { return a.x1 - b.x1; });
     var mlab = document.getElementById('vdVolML'), msel = document.getElementById('vdVolM'); mlab.style.display = ST.n > 1 ? 'flex' : 'none';
     if (!msel._on) { msel._on = 1; msel.onchange = function () { ST.vm = this.value; later(); }; }
     msel.options[0].text = 'Acumulado: ' + ST.n + ' contra ' + ST.n + ' ruedas'; msel.options[1].text = 'Hoy contra el promedio de ' + ST.n; msel.value = ST.vm;
