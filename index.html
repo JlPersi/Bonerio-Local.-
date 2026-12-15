@@ -4623,7 +4623,13 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     S.forEach(function (o) { if (keys.indexOf(o.k) < 0 || o.miss) return; var d = o.mac || o.d, tgt = d > lmax + 5 ? null : interp(fc, d), r = { fam: o.fam, d: o.d, tgt: tgt, be: null, rem: null, out: tgt == null };
       try { if (tgt != null) { if (o.fam === 'cer' && !(bdBack(o.mat, 10) <= lastOf(IDX.CER) + 10)) { r.be = beSolve(o, s, sc, 'pi', tgt, -0.05, 0.25); r.rem = remCer(o); } else if (o.fam === 'tamar') { r.be = beSolve(o, s, sc, 'tam', tgt, 0, 3); r.rem = remTam(o); } else if (o.fam === 'dl' && o.d >= 21) { r.be = beSolve(o, s, sc, 'dev', tgt, -0.05, 0.25); r.rem = remFx(o); } } } catch (e) {}
       out[o.k] = r; });
-    return out; }, duo: function (k) { var s0 = day($('d0').value), S = snapshot(s0, scFor(5)), o = S.filter(function (x) { return x.k === k; })[0], L = dualLegs(o, S); if (!L) return null; L.o = o; L.teaX = (1 + o.tea) * Math.pow(o.P / L.mx, 365 / o.d) - 1; L.tem = tem(o.tea); L.temX = tem(L.teaX); return L; }, cerD: function (t) { var o = IDX.CER; return o && t >= o.s && t <= lastOf(o) ? o.v[t - o.s] : null; }, cerOrig: cerOrig, bondCF: bondCF, pvAt: bxPvPS, cfList: function () { var s = day($('d0').value); return Object.keys(INST).filter(function (k) { var ins = INST[k]; return ins.r.length > 1 && (ins.k === 'cerc' || ins.k === 'cpn') && ins.r[ins.r.length - 1][0] > s && PRICE[k] > 0; }).sort(function (a, b) { return INST[a].r[INST[a].r.length - 1][0] - INST[b].r[INST[b].r.length - 1][0]; }); }, snap: function (n) { var s0 = day($('d0').value), sc0 = scFor(n); return { s: s0, sc: sc0, S: snapshot(s0, sc0) }; }, INST: INST, ptsOf: ptsOf, yieldAt: yieldAt, durAt: durAt, yieldLab: yieldLab, famOf: famOf, FAM: FAM, paidFlows: paidFlows, LABELS: LABELS, fairFit: fairFit, css: css, fm: fm, sg: sg, rgba: rgba, bdBack: bdBack, mdOf: mdOf, flowsOf: flowsOf, mkSc: mkSc, fxAt: fxAt, ZERO: function () { return ZERO; }, idxOf: idxOf, ixProj: function (nm, t) { var T = nm === 'CER' ? bdBack(t, 10) : bdBack(t, 3), o = nm === 'CER' ? IDX.CER : IDX.FX; return { nm: nm, d: T, v: nm === 'CER' ? cerAt(T, scFor(2, 1)) : fxAt(T, scFor(4, 1)), fijo: T <= lastOf(o) }; }, ovr: OVR, ovrBase: function (n, id) { return cardV(n, id); }, views: function () { if (!window.PSV || !window.PSV.c1) window.renderPesos(); return window.PSV; }, hasPts: function (k) { return !!HIST[k]; } };
+    return out; }, duo: function (k) { var s0 = day($('d0').value), S = snapshot(s0, scFor(5)), o = S.filter(function (x) { return x.k === k; })[0], L = dualLegs(o, S); if (!L) return null; L.o = o; L.teaX = (1 + o.tea) * Math.pow(o.P / L.mx, 365 / o.d) - 1; L.tem = tem(o.tea); L.temX = tem(L.teaX); return L; }, cerD: function (t) { var o = IDX.CER; return o && t >= o.s && t <= lastOf(o) ? o.v[t - o.s] : null; }, cerOrig: cerOrig, zcf: function (k, t, P, io) { // flujos futuros y precio en la misma unidad (CER: en términos reales), para el Z-spread
+      var ins = io || INST[k], s = bxSettle(t), kd = ins.k, fl;
+      if (kd === 'cap' || kd === 'cpn') fl = flowsOf(ins, s, ZERO);
+      else if (kd === 'cer0' || kd === 'cerc') { var b = cerBase(ins), c = cerAt(bdBack(s, 10), ZERO); if (!isFinite(b) || !isFinite(c)) return null; P = P / (c / b); fl = kd === 'cerc' ? ins.r.filter(function (r) { return bxCum(r[0], s); }).map(function (r) { return [r[0], r[1]]; }) : [[ins.r[ins.r.length - 1][0], 100]]; }
+      else if (kd === 'dl') { var fx = fxAt(Math.min(t, lastOf(IDX.FX)), ZERO); if (!isFinite(fx) || !(fx > 0)) return null; P = P / fx; fl = [[ins.r[ins.r.length - 1][0], 100]]; } // en dólares: el precio al A3500 y el pago de 100
+      else return null;
+      fl = fl.filter(function (x) { return x[0] > s && x[1] > 0; }); return fl.length && P > 0 ? { s: s, fl: fl, P: P } : null; }, bondCF: bondCF, pvAt: bxPvPS, cfList: function () { var s = day($('d0').value); return Object.keys(INST).filter(function (k) { var ins = INST[k]; return ins.r.length > 1 && (ins.k === 'cerc' || ins.k === 'cpn') && ins.r[ins.r.length - 1][0] > s && PRICE[k] > 0; }).sort(function (a, b) { return INST[a].r[INST[a].r.length - 1][0] - INST[b].r[INST[b].r.length - 1][0]; }); }, snap: function (n) { var s0 = day($('d0').value), sc0 = scFor(n); return { s: s0, sc: sc0, S: snapshot(s0, sc0) }; }, INST: INST, ptsOf: ptsOf, yieldAt: yieldAt, durAt: durAt, yieldLab: yieldLab, famOf: famOf, FAM: FAM, paidFlows: paidFlows, LABELS: LABELS, fairFit: fairFit, css: css, fm: fm, sg: sg, rgba: rgba, bdBack: bdBack, mdOf: mdOf, flowsOf: flowsOf, mkSc: mkSc, fxAt: fxAt, ZERO: function () { return ZERO; }, idxOf: idxOf, ixProj: function (nm, t) { var T = nm === 'CER' ? bdBack(t, 10) : bdBack(t, 3), o = nm === 'CER' ? IDX.CER : IDX.FX; return { nm: nm, d: T, v: nm === 'CER' ? cerAt(T, scFor(2, 1)) : fxAt(T, scFor(4, 1)), fijo: T <= lastOf(o) }; }, ovr: OVR, ovrBase: function (n, id) { return cardV(n, id); }, views: function () { if (!window.PSV || !window.PSV.c1) window.renderPesos(); return window.PSV; }, hasPts: function (k) { return !!HIST[k]; } };
   window.addEventListener('load', function () {
     window.psLive = live; live(); setInterval(live, 30000); window.loadClosesARS();
     setInterval(function () { if (root.classList.contains('active')) window.renderPesos(); }, 60000);
@@ -11569,7 +11575,7 @@ window.USTX = (function () {
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center"><span class="note" style="margin:0 4px 0 0">Pares armados</span><span id="thPre" style="display:flex;flex-wrap:wrap;gap:6px"></span></div>' +
     '<div id="thPairs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div><div class="chart-wrap" style="height:440px"><canvas id="thFC"></canvas></div><div id="thFS" style="overflow-x:auto;margin-top:14px"></div><p class="note" id="thFN" style="margin-top:10px"></p><div id="thFE" style="margin-top:14px"></div></div>' +
     '<div class="card sx" id="thRC" style="margin-top:24px">' + head('thRC', 'Precio relativo contra la curva, con historia', 'Cuánto rinde cada bono por encima (barato) o por debajo (caro) de la curva de su familia, día por día, en puntos básicos. La tabla compara el desvío de hoy con el habitual de cada bono: los que más se alejan de su promedio son las oportunidades de rotación. Tocá una fila para sumarla al gráfico.') +
-    '<div class="ctl sxc" style="margin-bottom:12px"><label>Familia<select id="thRCf" style="min-width:190px"><option value="cer">CER</option><option value="fija">Tasa fija</option><option value="tamar">TAMAR</option><option value="dl">Dólar linked</option><option value="glob">Globales</option><option value="bonar">Bonares</option></select></label></div>' +
+    '<div class="ctl sxc" style="margin-bottom:12px"><label>Familia<select id="thRCf" style="min-width:190px"><option value="cer">CER</option><option value="fija">Tasa fija</option><option value="tamar">TAMAR</option><option value="dual">Duales</option><option value="dl">Dólar linked</option><option value="glob">Globales</option><option value="bonar">Bonares</option></select></label><label title="TIR contra la curva: la TIR del bono menos la de la curva de la familia a su duración. Z-spread: el spread constante que, sumado a la curva cupón cero de la familia (armada solo con los bonos de un pago) en el plazo de cada flujo, iguala el precio. En los cupón cero dan casi lo mismo; en los bonos con cupón (TX31, DICP) el Z-spread es el correcto. CER, tasa fija y dólar linked; en TAMAR y duales la medida es el margen contra la curva de márgenes (el discount margin de un bono a tasa variable).">Medida<select id="thRCm" style="min-width:230px"><option value="tir">TIR contra la curva</option><option value="z">Z-spread contra la cupón cero</option></select></label></div>' +
     '<div class="chart-wrap" style="height:420px"><canvas id="thRCC"></canvas></div><div id="thRCS" style="overflow-x:auto;margin-top:14px"></div><p class="note" id="thRCN" style="margin-top:10px"></p></div>';
   var $ = function (id) { return document.getElementById(id); };
   var UNO = '<option value="m">Mensual (%)</option><option value="a">Anual (TEA, %)</option>';
@@ -11888,6 +11894,23 @@ window.USTX = (function () {
   /* ---------- curvas por día (para implícitas y caro / barato) ---------- */
   var isU2 = function (f) { return f === 'glob' || f === 'bonar'; };
   function famKeys(f, from) { var G = universe(from); if (isU2(f)) return G.usd.filter(function (o) { return /^GD/.test(o.k) === (f === 'glob'); }).map(function (o) { return o.k; }); return (G[f] || []).map(function (o) { return o.k; }); }
+  function pxSer(k, from) { var out = []; if (OLD.H[k]) { var h = OLD.H[k], x = h.s; h.d.forEach(function (dd, i) { x += dd; if (x >= from) out.push([x, h.p[i]]); }); } else if (INST[k]) X.ptsOf(k).forEach(function (p) { if (p[0] >= from) out.push(p); }); return out; }
+  function zFits(f, from) { // por día: la curva cupón cero de la familia (solo los bonos de un único pago, TEA por plazo) y el Z-spread de cada bono: el spread constante que, sumado a esa curva en el plazo de cada flujo, iguala el precio
+    var ck = 'z|' + f + '|' + from + '|' + (VJ ? 1 : 0); if (FIT[ck]) return FIT[ck];
+    var byT = {}, mind = f === 'fija' ? 20 : 45, out = [];
+    famKeys(f, from).forEach(function (k) { var cf0 = X.cerOrig ? X.cerOrig(k) : null, io = cf0 || OLD.INST[k] || null, ins = io || INST[k]; if (!ins || THSX.putBase(k)) return; var mat = ins.r[ins.r.length - 1][0];
+      pxSer(k, from).forEach(function (p) { if (mat - bxSettle(p[0]) < mind) return; var c = null; try { c = X.zcf(k, p[0], p[1], io); } catch (e) {} if (c) (byT[p[0]] = byT[p[0]] || []).push({ k: k, c: c }); }); });
+    Object.keys(byT).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) {
+      var L = byT[t], Z = L.filter(function (o) { return o.c.fl.length === 1; }).map(function (o) { var d = o.c.fl[0][0] - o.c.s; return { k: o.k, x: d, y: (Math.pow(o.c.fl[0][1] / o.c.P, 365 / d) - 1) * 100 }; }).filter(function (p) { return isFinite(p.y) && Math.abs(p.y) < 300; });
+      if (Z.length < 4) return; var ft = null; try { ft = X.fairFit(Z, 'auto'); } catch (e) {} if (!ft) return;
+      var R = {}; L.forEach(function (o) { var c = o.c, pv = function (z) { return c.fl.reduce(function (a, q) { var d = q[0] - c.s; return a + q[1] / Math.pow(Math.max(1e-6, 1 + ft.f(d) / 100 + z), d / 365); }, 0) - c.P; }, lo = -0.5, hi = 3;
+        if (!(pv(lo) > 0 && pv(hi) < 0)) return; for (var i = 0; i < 60; i++) { var m = (lo + hi) / 2; if (pv(m) > 0) lo = m; else hi = m; } R[o.k] = (lo + hi) / 2 * 1e4; });
+      out.push({ t: t, R: R });
+    });
+    return (FIT[ck] = out);
+  }
+  var THSX = { putBase: function (k) { return Object.keys(X.INST).some(function (q) { return X.INST[q].put === k; }); } };
+  var zOk = function (f) { return f === 'cer' || f === 'fija' || f === 'dl'; };
   function dayFits(f, from) { // por día: la curva ajustada de la familia (la misma de Curva Pesos, por plazo en días) y los puntos que la arman
     var sp = isU2(f) ? ST.fsp : '', ck = f + '|' + sp + '|' + from + '|' + (VJ ? 1 : 0); if (FIT[ck]) return FIT[ck];
     var byT = {}, mind = f === 'fija' || isU2(f) ? 20 : 45; // los muy cortos (y en CER, los que ya tienen el índice fijado) meten ruido; en pesos, hasta 1.500 días (Par, Discount y Cuasipar distorsionan la curva)
@@ -11948,15 +11971,17 @@ window.USTX = (function () {
 
   /* ---------- precio relativo contra la curva ---------- */
   function renderRC() {
-    var from = bxDayNum(ST.from), f = ST.rcf, F = dayFits(f, from), H = {}, t1 = F.length ? F[F.length - 1].t : 0;
-    F.forEach(function (o) { o.P.forEach(function (p) { if (p.old) return; (H[p.k] = H[p.k] || []).push({ x: o.t, y: (p.y - o.f(p.x)) * 100 }); }); });
+    var from = bxDayNum(ST.from), f = ST.rcf, zm = ST.rcm === 'z' && zOk(f), F = zm ? zFits(f, from) : dayFits(f, from), H = {}, t1 = F.length ? F[F.length - 1].t : 0;
+    if (zm) F.forEach(function (o) { Object.keys(o.R).forEach(function (k) { (H[k] = H[k] || []).push({ x: o.t, y: o.R[k] }); }); });
+    else F.forEach(function (o) { o.P.forEach(function (p) { if (p.old) return; (H[p.k] = H[p.k] || []).push({ x: o.t, y: (p.y - o.f(p.x)) * 100 }); }); });
+    if ($('thRCm')) { $('thRCm').value = zm ? 'z' : 'tir'; $('thRCm').disabled = !zOk(f); }
     var rows = Object.keys(H).filter(function (k) { var d = H[k]; return d.length >= 10 && d[d.length - 1].x === t1; }).map(function (k) { return { k: k, d: H[k], st: stat(H[k]) }; }).sort(function (a, b) { return b.st.z - a.st.z; });
     var sel = (ST.rcSel[f] || []).filter(function (k) { return rows.some(function (r) { return r.k === k; }); });
     if (!sel.length && rows.length) { sel = [rows[0].k]; if (rows.length > 1) sel.push(rows[rows.length - 1].k); }
     ST.rcSel[f] = sel;
     var sets = [], col = {};
     sel.forEach(function (k, i) { var r = rows.filter(function (x) { return x.k === k; })[0], c = PAL[i % PAL.length], main = sets.length; col[k] = c; sets.push(line(k, r.d, c)); bands(sets, r.d, c, main, r.st); });
-    mk('thRCC', sets, 'Contra la curva (pb; + barato, − caro)', function (c) { return c.dataset.label + ': ' + (c.parsed.y >= 0 ? '+' : '') + fm(c.parsed.y, 0) + ' pb'; }, function (v) { return (v >= 0 ? '+' : '') + fm(v, 0) + ' pb'; });
+    mk('thRCC', sets, (zm ? 'Z-spread contra la cupón cero' : 'Contra la curva') + ' (pb; + barato, − caro)', function (c) { return c.dataset.label + ': ' + (c.parsed.y >= 0 ? '+' : '') + fm(c.parsed.y, 0) + ' pb'; }, function (v) { return (v >= 0 ? '+' : '') + fm(v, 0) + ' pb'; });
     if (CH.thRCC) { CH.thRCC.options.scales.y.ticks.callback = function (v) { return fm(Math.round(v) || 0, 0); }; /* sin "-0" */ CH.thRCC.update('none'); }
     $('thRCS').innerHTML = rows.length ? '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th ' + thL + '>Bono</th><th ' + TH + '>Vence</th><th ' + TH + '>Hoy contra la curva</th><th ' + TH + '>Promedio</th><th ' + TH + '>Desvío</th><th ' + TH + '>Hoy vs su promedio</th><th ' + thL + '>Lectura</th></tr></thead><tbody>' + rows.map(function (r) {
       var s = r.st, on = col[r.k], pb = function (v) { v = Math.round(v) || 0; return (v > 0 ? '+' : '') + fm(v, 0) + ' pb'; };
@@ -12006,6 +12031,7 @@ window.USTX = (function () {
   $('thFk').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (!b) return; ST.fk = +b.getAttribute('data-v'); fkOn(); save(); later(); };
   $('thBEui').onchange = $('thBEud').onchange = function () { ST.beu = this.value; save(); later(); };
   $('thRCf').onchange = function () { ST.rcf = this.value; save(); later(); };
+  $('thRCm').onchange = function () { ST.rcm = this.value; save(); later(); };
   $('thConv').onchange = function () { ST.conv = this.value; save(); later(); };
   $('thAdd').onchange = function () { var k = this.value; if (k && ST.sel.indexOf(k) < 0) { ST.sel.push(k); save(); later(); } this.value = ''; };
   $('thAddF').onchange = function () { var g = this.value; if (g && ST.fams.indexOf(g) < 0) { ST.fams.push(g); save(); later(); } this.value = ''; };
@@ -12057,8 +12083,9 @@ window.USTX = (function () {
   };
   var isAct = function () { return ['thist', 'expi', 'expd', 'expf', 'expp'].some(function (i) { var el = document.getElementById(i); return el && el.classList.contains('active'); }); };
   var _sw = window.switchTab; window.switchTab = function (id) { _sw(id); if (id === 'pesos' || id === 'expf') setTimeout(function () { moveFw(id === 'expf'); }, 80); if ((id === 'expi' || id === 'expd') && X.views) setTimeout(function () { try { X.views(); if (window.PSBE) window.PSBE(); } catch (e) { console.error('breakevens', e); } }, 40); if (/^(thist|expi|expd|expf|expp)$/.test(id)) { later(); if ((!VJ || VJ.$lite) && window.VOLX && window.VOLX.raw) window.VOLX.raw(function (d) { if (d) { VJ = d; CACHE = {}; FIT = {}; if (isAct()) later(); } }); } };
-  window.THS = { putBase: function (k) { return Object.keys(X.INST).some(function (q) { return X.INST[q].put === k; }); }, rc: function (k, f) { var out = []; dayFits(f, 0).forEach(function (o) { o.P.forEach(function (p) { if (p.k === k && !p.old) out.push([o.t, (p.y - o.f(p.x)) * 100]); }); }); return out; }, /* pb contra la curva ajustada de su familia, cada día (la de Precio relativo contra la curva) */
-    series: series, universe: universe, px: function (k) { if (isUsd(k)) return { c: 'USD', p: usdPrices(k, 'D') }; if (INST[k] && X.hasPts(k)) return { c: 'ARS', p: X.ptsOf(k) }; return null; }, ready: function (cb) { if ((VJ && !VJ.$lite) || !window.VOLX || !window.VOLX.raw) { cb(); return; } window.VOLX.raw(function (d) { if (d && (!VJ || VJ.$lite)) { VJ = d; CACHE = {}; FIT = {}; } cb(); }); } }; // para el Backtest
+  window.THS = THSX; THSX.zs = function (k, f) { var out = []; zFits(f, 0).forEach(function (o) { if (o.R[k] != null) out.push([o.t, o.R[k]]); }); return out; };
+  Object.assign(THSX, { rc: function (k, f) { var out = []; dayFits(f, 0).forEach(function (o) { o.P.forEach(function (p) { if (p.k === k && !p.old) out.push([o.t, (p.y - o.f(p.x)) * 100]); }); }); return out; }, /* pb contra la curva ajustada de su familia, cada día (la de Precio relativo contra la curva) */
+    series: series, universe: universe, px: function (k) { if (isUsd(k)) return { c: 'USD', p: usdPrices(k, 'D') }; if (INST[k] && X.hasPts(k)) return { c: 'ARS', p: X.ptsOf(k) }; return null; }, ready: function (cb) { if ((VJ && !VJ.$lite) || !window.VOLX || !window.VOLX.raw) { cb(); return; } window.VOLX.raw(function (d) { if (d && (!VJ || VJ.$lite)) { VJ = d; CACHE = {}; FIT = {}; } cb(); }); } }); // para el Backtest
 })();
 </script>
 <script>
@@ -19297,6 +19324,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     }); });
     FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k; if (window.THS.putBase(k)) return; /* el bono con put al vencimiento no arma la curva: va su versión al put */
       add('Contra la curva · ' + FAMN[f], 'rc:' + k, k + ' · contra la curva ' + FAMN[f], 'pb', function () { return ths().then(function () { return window.THS.rc(k, f); }); });
+      if (f === 'cer' || f === 'fija' || f === 'dl') add('Z-spread · ' + FAMN[f], 'zs:' + k, k + ' · Z-spread contra la cupón cero ' + (f === 'cer' ? 'CER' : f === 'dl' ? 'dólar linked' : 'tasa fija'), 'pb', function () { return ths().then(function () { return window.THS.zs(k, f); }); });
     }); });
     FO.forEach(function (f) { (G[f] || []).forEach(function (o) { var k = o.k;
       add('Total return · ' + FAMN[f], 'tr:' + k, k + ' · total return', f === 'usd' ? 'base 100, US$' : 'base 100, $', function () { return ths().then(function () { return trOf(k, f); }); }); TRM[k] = o.mat; TRF[k] = f;
