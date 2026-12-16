@@ -11649,10 +11649,11 @@ window.USTX = (function () {
   var gk = function (k) { var f = famK(k); return f === 'dual' && !margin(k) ? 'dualt' : f; };
   var members = function (G, g) { return (G[g === 'dualt' ? 'dual' : g] || []).filter(function (o) { return gk(o.k) === g; }).map(function (o) { return o.k; }); };
   ST.fams = (Array.isArray(ST.fams) ? ST.fams : []).filter(function (g) { return GN[g]; }); delete ST.grp; delete ST.gh; // grp / gh: el agrupado anterior
+  var OUTW = null, outP = false; function outLoad() { if (outP || !window.BLOUT) return; outP = true; window.BLOUT(function (m) { OUTW = m || {}; later(); }, true); } // con los vencidos: si no, en la historia los que ya vencieron quedarían afuera
   function chipsY() {
     var G = universe(bxDayNum(ST.from)), all = ST.sel.length + ST.fams.length;
     $('thChips').innerHTML = (ST.sel.map(function (k, i) { return pill('thx', 'data-k="' + k + '" title="Quitar"', PAL[i % PAL.length], k + ' <span style="color:var(--mu);font-weight:400">' + unitOf(k) + '</span>', true, true); }).join('') +
-      ST.fams.map(function (g) { var n = members(G, g).length; return pill('thxf', 'data-g="' + g + '" title="Quitar la familia"', famCol(g), 'Promedio ' + GN[g] + ' <span style="color:var(--mu);font-weight:400">' + n + (n === 1 ? ' bono' : ' bonos') + '</span>', true, true); }).join('') + (all > 3 ? '<button class="thxall" style="cursor:pointer;padding:5px 12px;border-radius:999px;border:1px dashed var(--bd);background:transparent;color:var(--mu);font:500 12.5px Inter,system-ui,sans-serif">Quitar todos</button>' : '')) || '<span class="note" style="margin:0">Elegí un bono en "Agregar bono" o una familia entera en "Agregar familia".</span>'; }
+      ST.fams.map(function (g) { var n = members(G, g).length; return pill('thxf', 'data-g="' + g + '" title="Quitar la familia"', famCol(g), 'Promedio ' + GN[g] + ' <span style="color:var(--mu);font-weight:400">' + n + (n === 1 ? ' bono' : ' bonos') + '</span>', true, true); }).join('') + (ST.fams.length ? '<span class="thxw" style="display:inline-flex;border:1px solid var(--bd);border-radius:999px;overflow:hidden;font:500 12.5px Inter,system-ui,sans-serif" title="Cómo se promedia la familia: simple (todos los bonos pesan igual) o ponderado por el VN residual en circulación de cada bono">' + [['', 'Simple'], ['out', 'Por outstanding']].map(function (o) { var on = (ST.wt || '') === o[0]; return '<button data-w="' + o[0] + '" style="cursor:pointer;padding:5px 12px;border:0;background:' + (on ? 'var(--tx)' : 'transparent') + ';color:' + (on ? 'var(--bg,#0b0b0c)' : 'var(--mu)') + ';font:inherit">' + o[1] + '</button>'; }).join('') + '</span>' : '') + (all > 3 ? '<button class="thxall" style="cursor:pointer;padding:5px 12px;border-radius:999px;border:1px dashed var(--bd);background:transparent;color:var(--mu);font:500 12.5px Inter,system-ui,sans-serif">Quitar todos</button>' : '')) || '<span class="note" style="margin:0">Elegí un bono en "Agregar bono" o una familia entera en "Agregar familia".</span>'; }
   function chipsF() {
     $('thPairs').innerHTML = ST.pairs.map(function (p, i) { return pill('thpx', 'data-i="' + i + '" title="Quitar el par"', PAL[i % PAL.length], p[0] + ' → ' + p[1], true, true); }).join('') || '<span class="note" style="margin:0">Agregá un par o tocá uno de los armados.</span>';
     $('thPre').innerHTML = PRE.filter(function (p) { return famK(p[1]) && famK(p[2]); }).map(function (p) { var on = ST.pairs.some(function (q) { return pkey(q) === pkey(ord(p[1], p[2])); }); return '<button class="thpre" data-a="' + p[1] + '" data-b="' + p[2] + '" style="cursor:pointer;padding:4px 11px;border-radius:999px;border:1px solid ' + (on ? 'var(--acc,#ffc542)' : 'var(--bd)') + ';background:' + (on ? 'rgba(255,197,66,.14)' : 'transparent') + ';color:' + (on ? 'var(--tx)' : 'var(--mu)') + ';font:500 12.5px Inter,system-ui,sans-serif">' + (on ? '✓ ' : '+ ') + p[0] + '</button>'; }).join('');
@@ -11701,12 +11702,13 @@ window.USTX = (function () {
     });
     ST.fams.forEach(function (g) { // familia entera: el promedio, día por día, con sus bonos difuminados detrás
       var L = members(G, g).map(function (k) { return { k: k, d: pts(k) }; }).filter(function (o) { return o.d.length; }); if (!L.length) { miss.push(GN[g]); return; } var c = famCol(g), ts = {}, avg = [], ix = sets.length;
-      L.forEach(function (o) { o.d.forEach(function (p) { ts[p.x] = 1; }); o.j = 0; o.mat = matOf(o.k); });
+      var wo = ST.wt === 'out' && OUTW; L.forEach(function (o) { o.d.forEach(function (p) { ts[p.x] = 1; }); o.j = 0; o.mat = matOf(o.k); var q = wo && OUTW[o.k]; o.w = !wo ? 1 : q && q.x > 0 ? q.x * (q.rf || 1) : 0; }); /* por outstanding: cada bono pesa por su VN residual en circulación (Finanzas y licitaciones); el que no tiene dato no entra */
+      if (ST.wt === 'out' && !OUTW) outLoad();
       Object.keys(ts).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) { // a un bono sin dato ese día le vale su último dato de hasta una semana antes (no entra antes de su primer dato ni después del último)
-        var sm = 0, n = 0; L.forEach(function (o) { while (o.j + 1 < o.d.length && o.d[o.j + 1].x <= t) o.j++; var p = o.d[o.j]; if (p.x <= t && t - p.x <= 7 && t <= o.d[o.d.length - 1].x && o.mat - t >= 90) { sm += p.y; n++; } }); // en sus últimos 90 días la tasa de un bono salta mucho: no entra al promedio
-        if (n) avg.push({ x: t, y: sm / n, n: n });
+        var sm = 0, n = 0, nn = 0; L.forEach(function (o) { while (o.j + 1 < o.d.length && o.d[o.j + 1].x <= t) o.j++; var p = o.d[o.j]; if (p.x <= t && t - p.x <= 7 && t <= o.d[o.d.length - 1].x && o.mat - t >= 90 && o.w > 0) { sm += p.y * o.w; n += o.w; nn++; } }); // en sus últimos 90 días la tasa de un bono salta mucho: no entra al promedio
+        if (n) avg.push({ x: t, y: sm / n, n: nn });
       });
-      var a = line('Promedio ' + GN[g] + ' (' + unitOf(L[0].k) + ', ' + L.length + (L.length === 1 ? ' bono' : ' bonos') + ')', avg, c); a.borderWidth = 3; a.$avg = 1; sets.push(a);
+      var nw = L.filter(function (o) { return o.w > 0; }).length, a = line('Promedio ' + (wo ? 'ponderado por outstanding ' : '') + GN[g] + ' (' + unitOf(L[0].k) + ', ' + nw + (nw === 1 ? ' bono' : ' bonos') + ')', avg, c); a.borderWidth = 3; a.$avg = 1; sets.push(a);
       L.forEach(function (o) { var b = line(o.k, o.d.filter(function (p) { return o.mat - p.x >= 90; }), hexA(c, 0.4)); /* sin sus últimos 90 días: ahí la tasa salta y llenaba el fondo de rayas verticales */ b.$aux = 1; b.$of = ix; b.borderWidth = 1; b.borderDash = [4, 3]; b.pointHoverRadius = 0; b.order = 2; sets.push(b); o.d.forEach(function (p) { if (o.mat - p.x >= 90) vs.push(p.y); }); });
       avg.forEach(function (p) { vs.push(p.y); });
     });
@@ -12050,6 +12052,7 @@ window.USTX = (function () {
   document.addEventListener('click', function (e) {
     var go = e.target.closest('.psgo [data-go]'); if (go) { var sid = go.getAttribute('data-sec'); window.switchTab(go.getAttribute('data-go')); setTimeout(function () { var el = document.getElementById(sid); if (el) try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (x) {} }, 350); return; }
     if (e.target.closest('.thxall')) { ST.sel = []; ST.fams = []; save(); later(); return; }
+    var cw = e.target.closest('.thxw button'); if (cw) { ST.wt = cw.getAttribute('data-w') || ''; if (ST.wt === 'out') outLoad(); save(); chipsY(); later(); return; }
     var cf = e.target.closest('.thxf'); if (cf) { ST.fams = ST.fams.filter(function (g) { return g !== cf.getAttribute('data-g'); }); save(); later(); return; }
     var c = e.target.closest('.thx'); if (c) { ST.sel = ST.sel.filter(function (k) { return k !== c.getAttribute('data-k'); }); save(); later(); return; }
     var bt = e.target.closest('.thbet'); if (bt) { var m = +bt.getAttribute('data-m'), j = ST.beT.indexOf(m); if (j >= 0) { if (ST.beT.length > 1) ST.beT.splice(j, 1); } else ST.beT.push(m); save(); later(); return; }
@@ -17795,8 +17798,8 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     var f = function () { var r = []; try { r = rows(true); } catch (e) { r = []; } cb(r); };
     if (J) return f(); fetch('data/outstanding.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) J = j; f(); }).catch(function () { cb([]); });
   };
-  window.BLOUT = function (cb) { // para el Calendario de cobros: VN en circulación de cada bono del Tesoro (millones, en su moneda) y qué parte del VN original queda
-    var f = function () { var m = {}, I = INS(), H = HDX(), hoy = Math.floor(Date.now() / 864e5); try { rows().forEach(function (r) { var fl = (H[r.t] || I[r.t] || {}).r, am = (fl || []).reduce(function (a, x) { return a + (x[0] <= hoy ? x[2] || 0 : 0); }, 0), rf = fl ? (100 - am) / 100 : 1; m[r.t] = { x: r.x, u: r.u, rf: rf > 0.001 && rf <= 1 ? rf : 1, f: r.f }; }); } catch (e) { } cb(m); };
+  window.BLOUT = function (cb, all) { // para el Calendario de cobros: VN en circulación de cada bono del Tesoro (millones, en su moneda) y qué parte del VN original queda (all: también los ya vencidos)
+    var f = function () { var m = {}, I = INS(), H = HDX(), hoy = Math.floor(Date.now() / 864e5); try { rows(all).forEach(function (r) { var fl = (H[r.t] || I[r.t] || {}).r, am = (fl || []).reduce(function (a, x) { return a + (x[0] <= hoy ? x[2] || 0 : 0); }, 0), rf = fl ? (100 - am) / 100 : 1; m[r.t] = { x: r.x, u: r.u, rf: rf > 0.001 && rf <= 1 ? rf : 1, f: r.f }; }); } catch (e) { } cb(m); };
     if (J) return f(); fetch('data/outstanding.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) J = j; if (J) f(); else cb({}); }).catch(function () { cb({}); });
   };
   var LAST = null;
