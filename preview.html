@@ -8203,7 +8203,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       if (!R || !pts.length) return null; var a = Math.min.apply(null, pts.map(function (p) { return p.x; })), b = Math.max.apply(null, pts.map(function (p) { return p.x; }));
       a = Math.max(a, O + R.x0); b = Math.min(b, O + R.x1); if (!(b > a)) return null; return cline(smooth(function (x) { return R.f(x - O); }, a, b), col, fill); };
     var li = function (pts, x) { if (!pts.length) return null; if (x < pts[0][0] - 3) return null; if (x <= pts[0][0]) return pts[0][1]; if (x > pts[pts.length - 1][0] + 3) return null; if (x >= pts[pts.length - 1][0]) return pts[pts.length - 1][1]; for (var i = 1; i < pts.length; i++) if (x <= pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]); return null; };
-    var ctd = function (c) { return c ? c.n + (c.ip ? ' <span class="mu" title="El bono vence antes del fin de mes: se usa este contrato desarmándolo al vencimiento; el precio es interpolado y queda riesgo de base">*</span>' : '') : '<span class="mu">—</span>'; };
+    var ctd = function (c) { return c ? c.n + (c.il ? ' <span class="mu" title="Contrato ilíquido: menos de 1.000 contratos de interés abierto, el precio es el de ajuste teórico">(ilíq.)</span>' : '') + (c.ip ? ' <span class="mu" title="El bono vence antes del fin de mes: se usa este contrato desarmándolo al vencimiento; el precio es interpolado y queda riesgo de base">*</span>' : '') : '<span class="mu">—</span>'; };
     var ncl = function (n) { return n && Math.abs(n.g) <= 60 ? n.k + ' · ' + P(n.v) + (Math.abs(n.g) > 3 ? ' <span class="mu">(' + (n.g > 0 ? '+' : '−') + Math.abs(n.g) + ' d)</span>' : '') : '<span class="mu">—</span>'; };
     var tem = function (tea) { return tea == null ? null : (Math.pow(1 + tea / 100, 30 / 365) - 1) * 100; }; // TEM equivalente a la TEA (%): 30 días, como en Curva Pesos y Futuros
     var TIE = 5, tie = function (v) { return v != null && Math.abs(v * 100) < TIE; }; // menos de 5 pb: empate (y sin «-0»)
@@ -8237,12 +8237,14 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       var c = fc(), Sp = c.length ? c[0].sp : null, base = c.length ? dp(c[0].base) : s0;
       var D = { s0: s0, fija: fija, c: c, Sp: Sp, dls: by(function (o) { return o.ins.k === 'dl' && o.usdTea != null && o.d >= 7 && Math.abs(o.usdTea) < 0.5; }) };
       var a3 = at(S.fx, '9999'), fx0 = a3[1] || Sp; if (fx0 > 0) D.dls = D.dls.filter(function (o) { var r = o.P / 100 / fx0; return r > 0.6 && r < 1.4; }); // fuera los precios absurdos (DL nuevos o sin operar): desarman la escala
-      D.fx = a3[1] || (D.dls[0] && D.dls[0].fx0) || Sp; D.fxD = a3[1] ? a3[0] : null; // el A3500: con el que el dollar linked da su tasa en dólares, así el sintético se compara igual
+      D.fx = Sp || a3[1] || (D.dls[0] && D.dls[0].fx0); D.fxD = Sp ? null : a3[1] ? a3[0] : null; // el spot de la rueda, el mismo de los futuros: con él se pasa a dólares el sintético y se recalcula la TEA en USD del dollar linked (la de Curva Pesos usa el último A3500)
+      D.usdT = function (o) { return o.P > 0 && D.fx > 0 && o.d > 0 ? (Math.pow(100 * D.fx / o.P, 365 / o.d) - 1) * 100 : null; };
+      D.oiOk = c.some(function (f) { return f.oi > 0; }); D.ilq = function (f) { return D.oiOk && !!f && !(f.oi >= 1000); }; // menos de 1.000 contratos de interés abierto: precio de ajuste teórico // el A3500: con el que el dollar linked da su tasa en dólares, así el sintético se compara igual
       D.fCurve = [[base, Sp]].concat(c.map(function (f) { return [dp(f.v), f.F, f.s]; })); // el futuro por fecha, desde el spot de la rueda
       D.Fat = function (day) { return li(D.fCurve, day); };
       D.ctr = function (day) { // el contrato del mes del vencimiento; interpolado si el bono vence antes del fin de mes (riesgo de base)
         var ym = bxDayStr(day).slice(0, 7), f = c.filter(function (x) { return String(x.v).slice(0, 7) === ym; })[0];
-        return f ? { n: sh(f.s), ip: Math.abs(dp(f.v) - day) > 1 } : null; };
+        return f ? { n: sh(f.s), ip: Math.abs(dp(f.v) - day) > 1, il: D.ilq(f) } : null; };
       var near = function (L, d, val) { var b = null; L.forEach(function (o) { if (!b || Math.abs(o.d - d) < Math.abs(b.d - d)) b = o; }); return b ? { k: b.k, v: val(b), g: b.d - d } : null; }; // el bono más cercano en plazo
       D.ref = function (cur, n) { return n && Math.abs(n.g) <= REAL ? { v: n.v, k: n.k } : cur == null ? null : { v: cur, k: null }; }; // contra qué se decide: el bono real si vence a una semana o menos, si no la curva
       // las curvas ajustadas: los mismos puntos en la tabla y en los gráficos (sin los de menos de 3 semanas, que la TEA distorsiona)
@@ -8255,9 +8257,9 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       // dollar linked + venta de futuro: el futuro al vencimiento del bono (el contrato del mes), como se opera; el bono cobra el A3500 de 3 días hábiles antes (base chica)
       D.dlr = D.dls.map(function (o) { var Fm = D.Fat(o.mat), lf = D.lecT(o.d), be = lf == null ? null : o.P * Math.pow(1 + lf / 100, o.d / 365) / 100, hed = Fm ? (Math.pow(100 * Fm / o.P, 365 / o.d) - 1) * 100 : null, Fb = X && X.bdBack ? D.Fat(X.bdBack(o.mat, 3)) : null, hn = Fb ? (Math.pow(100 * Fb / o.P, 365 / o.d) - 1) * 100 : null; var nl = near(fija, o.d, function (b) { return b.tea * 100; }), rf = D.ref(lf, nl), tn = hn != null ? hn : hed; return { o: o, Fm: Fm, Fb: Fb, hn: hn, tn: tn, lf: lf, be: be, hed: hed, ct: D.ctr(o.mat), nl: nl, rf: rf, df: tn != null && rf ? tn - rf.v : null, dc: tn != null && lf != null ? tn - lf : null }; }); // TEA; la decisión con la neta de base
       // Lecap + compra de futuro: la tasa en dólares oficiales; contra el dollar linked del mismo plazo (interpolado)
-      var dd = D.dls.filter(function (o) { return o.d >= MIN && o.mat <= D.x1; }), qd = fit(dd, function (o) { return o.usdTea * 100; });
+      var dd = D.dls.filter(function (o) { return o.d >= MIN && o.mat <= D.x1; }), qd = fit(dd, function (o) { return D.usdT(o); });
       var dx0 = dd.length ? dd[0].d : 0, dx1 = dd.length ? dd[dd.length - 1].d : 0; D.DR = qd ? { f: qd.f, x0: dx0, x1: dx1 } : null; var dlT = function (d) { return qd && d >= dx0 - 3 && d <= dx1 + 3 ? qd.f(Math.min(dx1, Math.max(dx0, d))) : null; }; // la TEA en USD de la curva de dollar linked ajustada
-      D.usd = fija.filter(function (o) { return o.mat <= D.last + 3; }).map(function (o) { var F = D.Fat(o.mat), pay = o.P * (1 + o.tnas * o.d / 365), u0 = o.P / D.fx, u1 = F ? pay / F : null, u = u1 ? (Math.pow(u1 / u0, 365 / o.d) - 1) * 100 : null; var dl = dlT(o.d), nd = near(D.dls, o.d, function (b) { return b.usdTea * 100; }), rf = D.ref(dl, nd); return { o: o, F: F, pay: pay, u0: u0, u1: u1, u: u, dl: dl, ct: D.ctr(o.mat), nd: nd, rf: rf, df: u != null && rf ? u - rf.v : null, dc: u != null && dl != null ? u - dl : null }; }).filter(function (r) { return r.u != null; }); // TEA en dólares
+      D.usd = fija.filter(function (o) { return o.mat <= D.last + 3; }).map(function (o) { var F = D.Fat(o.mat), pay = o.P * (1 + o.tnas * o.d / 365), u0 = o.P / D.fx, u1 = F ? pay / F : null, u = u1 ? (Math.pow(u1 / u0, 365 / o.d) - 1) * 100 : null; var dl = dlT(o.d), nd = near(D.dls, o.d, function (b) { return D.usdT(b); }), rf = D.ref(dl, nd); return { o: o, F: F, pay: pay, u0: u0, u1: u1, u: u, dl: dl, ct: D.ctr(o.mat), nd: nd, rf: rf, df: u != null && rf ? u - rf.v : null, dc: u != null && dl != null ? u - dl : null }; }).filter(function (r) { return r.u != null; }); // TEA en dólares
       return D;
     }
     var dateTip = function (s0, u) { return function (cc) { return (u === '$' ? '$ ' + nf(cc.raw.y, 1) : 'TEA ' + nf(cc.raw.y, 2) + '%') + ' · vence el ' + fr(ds2(cc.raw.x)) + ' (' + dias(Math.round(cc.raw.x - s0)) + ')'; }; };
@@ -8286,7 +8288,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     var MIN = 21; // a menos de 3 semanas la TEA anualiza cualquier diferencia chica: esos bonos van solo en la tabla
     var xEnd = function (o, pts) { var m = Math.max.apply(null, pts.map(function (p) { return p.x; })); if (isFinite(m)) o.scales.x.max = m + 40; return o; };
     function drawUsd(D) { // 1) dólar sintético: Lecap + compra de futuro, contra el dollar linked
-      var up = D.usd.filter(function (r) { return r.o.d >= MIN; }).map(function (r) { return { x: r.o.mat, y: r.u, s: r.o.k + ' + futuro', k: r.o.k }; }), dpts = D.dls.filter(function (o) { return o.mat <= D.x1 && o.d >= MIN; }).map(function (o) { return { x: o.mat, y: o.usdTea * 100, s: o.k, k: o.k }; }), sets = [];
+      var up = D.usd.filter(function (r) { return r.o.d >= MIN; }).map(function (r) { return { x: r.o.mat, y: r.u, s: r.o.k + ' + futuro', k: r.o.k }; }), dpts = D.dls.filter(function (o) { return o.mat <= D.x1 && o.d >= MIN; }).map(function (o) { return { x: o.mat, y: D.usdT(o), s: o.k, k: o.k }; }), sets = [];
       var f1 = fitLine(up, '#ffc542', true); if (f1) sets.push(f1);
       var f2 = fitOf(D.DR, dpts, C_DL, true); if (f2) { f2.borderDash = [5, 4]; f2.borderWidth = 1.8; f2.glow = null; sets.push(f2); }
       sets.push(dots('Lecap + compra de futuro', up, '#ffc542'), dots('Dollar linked', dpts, C_DL, { pointRadius: 6, pointStyle: 'rectRot' }), zeroL(D));
@@ -8344,7 +8346,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
     }
     function drawPeso(D) { // 3) peso sintético: compra de dólar spot + venta de futuro, contra la TAMAR y la Lecap
       var TM = tamOf(), R = D.c.map(function (f) { var d = f.d, F = f.F, Sp = f.sp, tea = (Math.pow(F / Sp, 365 / d) - 1) * 100, lf = D.lecT(d), lt = tem(lf); return { f: f, d: d, x: dp(f.v), tna: f.t, tem: f.dev, tea: tea, lt: lt, dT: TM ? f.dev - TM.tem : null, dL: lt != null ? f.dev - lt : null }; });
-      var G = R.filter(function (r) { return r.d >= MIN; }), pts = G.map(function (r) { return { x: r.x, y: r.tem, s: name(r.f.s) + ' · peso sintético', k: sh(r.f.s) }; }), sets = [];
+      var G = R.filter(function (r) { return r.d >= MIN; }), pts = G.map(function (r) { return { x: r.x, y: r.tem, s: name(r.f.s) + ' · peso sintético' + (D.ilq(r.f) ? ' (ilíquido)' : ''), k: sh(r.f.s) }; }), sets = [];
       if (pts.length > 1) sets.push(cline(pts, C_FUT, true));
       if (TM) sets.push(ds('TAMAR bancos privados (' + P(TM.tem) + ' mensual)', [{ x: D.s0, y: TM.tem }, { x: (pts.length ? pts[pts.length - 1].x : D.x1) + 30, y: TM.tem }], C_TAM, { pointRadius: 0, borderWidth: 2, borderDash: [6, 4], order: 3, fill: false, backgroundColor: 'transparent', noTip: true }));
       var xr = pts.length ? pts[pts.length - 1].x + 10 : D.x1, d2 = function (tna) { return (Math.pow(1 + tna / 36500, 30) - 1) * 100; }; // caución y sus futuros: TNA a 1 día, su TEM capitalizando a diario
@@ -8354,7 +8356,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       if (lcp.length) sets.push(dots('Lecaps y Boncaps', lcp, '#ffc542', { pointRadius: 4.5, order: 2 }));
       if (cau && cau.v > 0 && cau.v < 150) sets.push(dots('Caución 1 día', [{ x: D.s0 + 1, y: d2(cau.v), s: 'Caución en pesos · TNA ' + nf(cau.v, 2) + '%', k: 'Caución' }], C_CAU, { pointRadius: 7, order: 2 }));
       if (cfp.length) sets.push(dots('Futuros de caución', cfp, C_CF, { pointRadius: 5, pointStyle: 'rectRounded', order: 2 }));
-      sets.push(dots('Peso sintético: spot + venta de futuro', pts, C_FUT, { pointRadius: 6 }));
+      sets.push(dots('Peso sintético: spot + venta de futuro', pts, C_FUT, { pointRadius: 6, backgroundColor: G.map(function (r) { return D.ilq(r.f) ? 'transparent' : C_FUT; }), borderColor: G.map(function (r) { return D.ilq(r.f) ? C_FUT : (css('--card') || '#0a0a0b'); }), borderWidth: G.map(function (r) { return D.ilq(r.f) ? 2 : 1.5; }) }));
       tt('syA', 'Tasa en pesos del peso sintético por vencimiento (TEM)', 'Cada contrato de futuro de dólar contra el spot: (futuro ÷ spot)^(30/días) − 1. La línea rosa es la TAMAR; los puntos amarillos, las Lecaps con su curva; la caución y los futuros de caución (la caución a 1 día que espera el mercado), en TEM capitalizando a diario.');
       var o = noT(dateOpt(D, 'Tasa (TEM %)', function (v) { return nf(v, 2) + '%'; }, 'r')); o.plugins.tooltip.callbacks.label = function (cc) { return 'TEM ' + nf(cc.raw.y, 2) + '% · vence el ' + fr(ds2(cc.raw.x)); };
       mk('syA', { type: 'scatter', data: { datasets: sets }, plugins: [].concat(LBL()), options: xEnd(o, pts.length ? pts : [{ x: D.x1 }]) });
@@ -8372,7 +8374,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       }
       document.getElementById('syH').textContent = 'Cada contrato de futuro contra el spot';
       var h = '<thead><tr><th class="l">Contrato</th><th>Vence</th><th>Días</th><th>Futuro</th><th>Spot</th><th>TNA</th><th class="lc">TEM</th><th>TEA</th><th>TAMAR (TEM)</th><th>Dif. TAMAR (pb)</th><th>Lecap curva (TEM)</th><th>Dif. Lecap (pb)</th></tr></thead><tbody>';
-      R.forEach(function (r) { h += '<tr><td class="l"><b>' + name(r.f.s) + '</b>' + (r.d < MIN ? ' <span class="mu" title="A menos de 3 semanas la tasa anualiza o mensualiza cualquier diferencia chica: va solo en la tabla">*</span>' : '') + '</td><td>' + fr(String(r.f.v).slice(0, 10)) + '</td><td>' + r.d + '</td><td>' + nf(r.f.F, 1) + '</td><td>' + nf(r.f.sp, 2) + '</td><td>' + P(r.tna) + '</td><td class="lc">' + P(r.tem) + '</td><td>' + P(r.tea) + '</td><td>' + (TM ? P(TM.tem) : 'n/a') + '</td><td class="' + cls(r.dT) + '"><b>' + bp(r.dT) + '</b></td><td>' + (r.lt == null ? '<span class="mu">fuera de la curva</span>' : P(r.lt)) + '</td><td class="' + cls(r.dL) + '">' + bp(r.dL) + '</td></tr>'; });
+      R.forEach(function (r) { h += '<tr><td class="l"><b>' + name(r.f.s) + '</b>' + (D.ilq(r.f) ? ' <span class="mu" title="Contrato ilíquido: menos de 1.000 contratos de interés abierto, el precio es el de ajuste teórico">(ilíq.)</span>' : '') + (r.d < MIN ? ' <span class="mu" title="A menos de 3 semanas la tasa anualiza o mensualiza cualquier diferencia chica: va solo en la tabla">*</span>' : '') + '</td><td>' + fr(String(r.f.v).slice(0, 10)) + '</td><td>' + r.d + '</td><td>' + nf(r.f.F, 1) + '</td><td>' + nf(r.f.sp, 2) + '</td><td>' + P(r.tna) + '</td><td class="lc">' + P(r.tem) + '</td><td>' + P(r.tea) + '</td><td>' + (TM ? P(TM.tem) : 'n/a') + '</td><td class="' + cls(r.dT) + '"><b>' + bp(r.dT) + '</b></td><td>' + (r.lt == null ? '<span class="mu">fuera de la curva</span>' : P(r.lt)) + '</td><td class="' + cls(r.dL) + '">' + bp(r.dL) + '</td></tr>'; });
       document.getElementById('syT').innerHTML = h + '</tbody>';
       document.getElementById('syN').innerHTML = '<p><b>Cómo se lee</b></p><ul>' +
         '<li><b>La estrategia</b>: comprás dólares al oficial (A3500) y los vendés a futuro. Al vencimiento entregás los dólares al precio pactado: te queda una tasa en pesos fija, sin riesgo de tipo de cambio. Es la paridad de tasas: si estar en dólares conviene más que la tasa en pesos, algo tiene que ajustar (suben las tasas en pesos, sube el spot o baja el futuro).</li>' +
@@ -8418,7 +8420,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
         var D = build();
         if (!D) { sub.textContent = 'Esperando los precios de Curva Pesos…'; if (bTry++ < 30) setTimeout(function () { if (T.isAct()) render(); }, 1500); return; }
         LAST = D; O = D.s0;
-        sub.innerHTML = 'Bonos en pesos armados con futuros de dólar. Precios de Curva Pesos, futuros de A3 del ' + fr(S.df) + (S.vivoOk ? ' y la rueda de hoy (' + futH(S.V.ts) + ')' : '') + ', A3500 ' + (D.fxD ? 'del ' + fr(D.fxD).slice(0, 5) + ' ' : '') + '$ ' + nf(D.fx, 2) + '.<span class="xp"> Tocá una fila para ver el bono.</span>';
+        sub.innerHTML = 'Bonos en pesos armados con futuros de dólar. Precios de Curva Pesos, futuros de A3 del ' + fr(S.df) + (S.vivoOk ? ' y la rueda de hoy (' + futH(S.V.ts) + ')' : '') + ', ' + (D.fxD ? 'A3500 del ' + fr(D.fxD).slice(0, 5) + ' ' : 'spot de la rueda ') + '$ ' + nf(D.fx, 2) + (D.oiOk && D.c.some(D.ilq) ? ' · los contratos ilíquidos (menos de 1.000 de interés abierto) van con punto hueco y marcados en la tabla' : '') + '.<span class="xp"> Tocá una fila para ver el bono.</span>';
         draw(D);
       } catch (x) { console.error('sint', x); var s2 = document.getElementById('sySub'); if (s2) s2.textContent = 'Error: ' + x.message; }
     }
