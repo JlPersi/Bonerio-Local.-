@@ -4780,6 +4780,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     r.dpct = r.P0 > 0 ? ((r.P1 + pay) / r.P0 - 1) * 100 : null;
     r.days = r.mat - bxSettle(r.t1);
     r.dpb = r.y0 != null && r.y1 != null ? (r.y1 - r.y0) * 100 : null;
+    if (r.src === 'sinop') { r.dpct = null; r.dpb = null; } // no operó hoy: se ve en la curva y la tabla, sin variación
     return r;
   }
   function usdRows() {
@@ -4835,7 +4836,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var hist = ST.n > 1 || ST.b0 || ST.e1 || (typeof mktStarted === 'function' && !mktStarted()); // con varias ruedas (o sin rueda hoy): los cierres guardados en data/volumen.json
     try { if (ST.grp === 'on' && window.ONSQ) rows = rows.concat((hist ? corpHist(window.ONSQ, 'on') : window.ONSQ.vard ? window.ONSQ.vard(later) : []).map(finish)); } catch (e) { console.error('vard ons', e); }
     try { if (ST.grp === 'pv' && window.PVSQ) rows = rows.concat((hist ? corpHist(window.PVSQ, 'pv') : window.PVSQ.vard ? window.PVSQ.vard(later) : []).map(finish)); } catch (e) { console.error('vard pvs', e); } // las ONs se cargan solo si se eligen
-    return dropStale(rows).filter(function (r) { return r.src === 'nuevo' ? r.y1 != null : r.dpct != null && isFinite(r.dpct); }).map(function (r) { return r.src === 'nuevo' ? r : fxOf(r); }); // los emitidos hoy: en el gráfico y la tabla, sin variación
+    return dropStale(rows).filter(function (r) { return r.src === 'nuevo' || r.src === 'sinop' ? r.y1 != null : r.dpct != null && isFinite(r.dpct); }).map(function (r) { if (r.src === 'nuevo') return r; var z = fxOf(r); if (z && r.src === 'sinop') { z.dpct = null; z.dpb = null; } return z; }); // los emitidos hoy: en el gráfico y la tabla, sin variación
   }
   function dropStale(a) { /* ONs y provinciales sin cotización reciente (YM1X: último precio de dic-2025): fuera, que no muestren como de hoy un precio viejo */ var m = 0; a.forEach(function (r) { if (CORP(r.grp) && r.t1 > m) m = r.t1; }); return a.filter(function (r) { return !CORP(r.grp) || r.t1 == null || r.t1 >= m - 14; }); }
   function fxOf(r) { // efecto tasa: lo que explica el cambio de tasa (−duración modificada × Δ tasa); efecto tiempo: el resto (devengamiento por el paso del tiempo y, en CER, TAMAR y dólar linked, el ajuste del índice)
@@ -4949,6 +4950,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       var common = r.t0 === c0 ? '' : '<span class="vdsup" title="Comparado contra el ' + dfull(r.t0) + '">vs ' + dstr(r.t0) + '</span>';
       if (r.src === 'emision') common = '<span class="vdsup" title="Emitido hoy: se compara contra el precio de emisión de la licitación">emisión</span>';
       if (r.src === 'nuevo') common = '<span class="vdsup" title="Emitido hoy: no tiene cierre anterior">nuevo</span>';
+      if (r.src === 'sinop') common = '<span class="vdsup" title="No operó hoy: queda con el cierre anterior y no entra en las estadísticas">sin operar</span>';
       if (r.src === 'data912') common = '<span class="vdsup" title="Cierre anterior no guardado: se usó la variación diaria que informa data912">d912</span>';
       var gl = r.grp === 'on' ? 'ON · ' + (r.em || '—') : r.grp === 'pv' ? 'Provincial · ' + (r.em || '—') : r.grp === 'usd' ? 'USD · ' + (r.law === 'NY' ? 'Ley NY' : r.law === 'BOP' ? 'BOPREAL' : 'Ley local') : GN[r.grp] || r.grp;
       var dpb = r.dpb == null ? 'n/a' : sg(r.dpb, 0);
@@ -4984,7 +4986,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var sets = [], hoy = [], ayer = [], hc = [], hs = [], shifts = [];
     SER.forEach(function (S) {
       var rf = S.r; S.nEx = 0; // la curva usa también los cortos (menos de 30 días): siguen en gris porque su variación en pb es ruidosa
-      var ph = rf.map(function (r) { return { x: r.x1, y: r.y1, k: r.k + (r.star ? ' *' : '') }; }), pc = rf.filter(function (r) { return r.y0 != null; }).map(function (r) { return { x: r.x1, y: r.y1, k: r.k + (r.star ? ' *' : '') }; }), /* pc: los que cotizaban ayer (el desplazamiento compara los mismos bonos; los emitidos hoy sí arman la curva de hoy) */ pa = rf.filter(function (r) { return r.y0 != null; }).map(function (r) { return { x: r.x0, y: r.y0, k: r.k + (r.star ? ' *' : '') }; }); // los emitidos hoy no tienen curva de ayer
+      var ph = rf.map(function (r) { return { x: r.x1, y: r.y1, k: r.k + (r.star ? ' *' : '') }; }), pc = rf.filter(function (r) { return r.y0 != null && r.src !== 'sinop'; }).map(function (r) { return { x: r.x1, y: r.y1, k: r.k + (r.star ? ' *' : '') }; }), /* pc: los que cotizaban ayer (el desplazamiento compara los mismos bonos; los emitidos hoy sí arman la curva de hoy) */ pa = rf.filter(function (r) { return r.y0 != null && r.src !== 'sinop'; }).map(function (r) { return { x: r.x0, y: r.y0, k: r.k + (r.star ? ' *' : '') }; }); // los emitidos hoy no tienen curva de ayer
       var fh = S.noFit ? null : fitOf(grp, ph), fa = S.noFit ? null : fitOf(grp, pa), fc = S.noFit || pc.length === ph.length ? fh : fitOf(grp, pc) || fh; S.fh = fh; S.fa = fa;
       if (fh && fa) {
         var x0 = Math.min.apply(null, ph.map(function (p) { return p.x; })), x1 = Math.max.apply(null, ph.map(function (p) { return p.x; })), N = 80, ch_ = [], ca = [];
@@ -4997,8 +4999,8 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       }
       S.r.forEach(function (r, i) {
         var d = r.dpb == null ? 0 : r.dpb, sh = isShort(r), c = sh ? NE : d < -0.5 ? GR : d > 0.5 ? RD : NE;
-        var kn = r.k + (r.star ? ' *' : ''); hoy.push({ x: r.x1, y: r.y1, k: kn, y0: r.y0, dv: d / 100, p: r.dpct, eT: r.eT, eR: r.eR, sh: sh, m: BUB ? montoOf(r.k, BUB) : null }); hc.push(c); hs.push(r.star ? 'triangle' : S.st);
-        if (r.y0 != null) ayer.push({ x: r.x0, y: r.y0, k: kn, dv: d / 100, y0: r.y1 });
+        var kn = r.k + (r.star ? ' *' : ''); hoy.push({ x: r.x1, y: r.y1, k: kn, y0: r.y0, dv: d / 100, p: r.dpct, eT: r.eT, eR: r.eR, sh: sh, so: r.src === 'sinop', m: BUB ? montoOf(r.k, BUB) : null }); hc.push(c); hs.push(r.star ? 'triangle' : S.st);
+        if (r.y0 != null && r.src !== 'sinop') ayer.push({ x: r.x0, y: r.y0, k: kn, dv: d / 100, y0: r.y1 }); // el que no operó: un solo punto, con el cierre anterior
       });
     });
     if (CORP(grp) && hoy.length > 25 && !(EMV[grp] && EMV[grp].length)) { /* con empresas elegidas se rotulan todas */ var TN = +(ST.top == null ? 12 : ST.top), top = hoy.filter(function (p) { return !p.sh; }).sort(function (a, b) { return Math.abs(b.dv) - Math.abs(a.dv); }).slice(0, TN > 0 ? TN : 20); hoy.forEach(function (p, i) { if (top.indexOf(p) < 0) { p.nl = 1; if (TN > 0) { p.dim = 1; ayer[i].dim = 1; hc[i] = rgba(hc[i], 0.28); } } }); } // con muchas ONs: se destacan las que más se movieron (rótulo, marca de antes y línea); el resto, tenue
@@ -5020,7 +5022,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
     var cvE = document.getElementById('vdChart'), inAmp = !!cvE.closest('#ampOv'), HRP = { id: 'vdHrp', afterInit: function (ch) { if (inAmp) ch.$amp = 1; } }; // ampliado: el gráfico se rearma con los precios en vivo y conserva la marca
     CH = new Chart(cvE.getContext('2d'), { type: 'scatter', data: { datasets: sets }, plugins: [X.LABELS, LINK, HRP], options: {
       responsive: true, maintainAspectRatio: false, animation: false, devicePixelRatio: Math.max(window.devicePixelRatio || 1, 2), layout: { padding: { right: 28, top: inAmp ? 40 : 6 } }, interaction: { mode: 'nearest', intersect: true },
-      plugins: { legend: { display: false }, tooltip: { filter: function (it) { return it.dataset.tip; }, callbacks: { label: function (c) { var r = c.raw; return (r.y0 == null ? [r.k + ': ' + fm(r.y, 2) + '% hoy', 'Emitido hoy: sin cierre anterior para comparar'] : [r.k + ': ' + fm(r.y, 2) + '% hoy · ' + fm(r.y0, 2) + '% ' + AY(), sg(r.dv * 100, 0) + ' pb · precio ' + sg(r.p, 2) + '%']).concat(ST.fx && r.eT != null ? ['Efecto tiempo ' + sg(r.eT, 2) + '% · efecto tasa ' + sg(r.eR, 2) + '%'] : []).concat(r.m != null ? ['Operado: $ ' + fm(r.m / 1e6, r.m >= 1e8 ? 0 : 1) + ' M'] : []); } } } },
+      plugins: { legend: { display: false }, tooltip: { filter: function (it) { return it.dataset.tip; }, callbacks: { label: function (c) { var r = c.raw; if (r.so) return [r.k + ': ' + fm(r.y, 2) + '% con el cierre anterior', 'No operó hoy: sin variación']; return (r.y0 == null ? [r.k + ': ' + fm(r.y, 2) + '% hoy', 'Emitido hoy: sin cierre anterior para comparar'] : [r.k + ': ' + fm(r.y, 2) + '% hoy · ' + fm(r.y0, 2) + '% ' + AY(), sg(r.dv * 100, 0) + ' pb · precio ' + sg(r.p, 2) + '%']).concat(ST.fx && r.eT != null ? ['Efecto tiempo ' + sg(r.eT, 2) + '% · efecto tasa ' + sg(r.eR, 2) + '%'] : []).concat(r.m != null ? ['Operado: $ ' + fm(r.m / 1e6, r.m >= 1e8 ? 0 : 1) + ' M'] : []); } } } },
       scales: { x: useLog ? { type: 'logarithmic', title: { display: true, text: xaxTitle(ax, true), color: tx }, ticks: { color: tx, callback: function (v) { return fm(v, 0); } }, afterBuildTicks: logTicks, grid: { color: bd } }
         : { title: { display: true, text: xaxTitle(ax), color: tx }, ticks: { color: tx, callback: function (v) { return fm(v, yrs ? 1 : 0); } }, grid: { color: bd }, min: 0, grace: '6%' },
         y: { title: { display: true, text: yl, color: tx }, ticks: { color: tx, callback: function (v) { return fm(v, 1) + '%'; } }, grid: { color: bd }, grace: '6%' } } } });
@@ -11753,7 +11755,8 @@ window.USTX = (function () {
     CH[id] = new Chart(ctx, { type: 'line', data: { datasets: sets }, plugins: [XH, END], options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false, layout: { padding: { right: 62, top: 4 } }, interaction: { mode: 'nearest', axis: 'x', intersect: false },
       plugins: { legend: { display: sets.filter(function (d) { return !d.$aux; }).length <= 12, labels: { color: tx, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 16, filter: function (it, d) { return !d.datasets[it.datasetIndex].$aux; } }, onClick: function (e, it, lg) { var ch = lg.chart, i = it.datasetIndex, v = !ch.isDatasetVisible(i); ch.data.datasets.forEach(function (ds, j) { if (j === i || ds.$of === i) ch.setDatasetVisibility(j, v); }); ch.update(); } },
         tooltip: { filter: function (it) { return !it.dataset.$aux; }, padding: 10, boxPadding: 4, usePointStyle: true, callbacks: { title: function (its) { return its.length ? (xo ? xo.title(its[0].parsed.x) : dfull(its[0].parsed.x)) : ''; }, label: tipf } } },
-      scales: { x: { type: 'linear', min: xb.length ? xb[0] : undefined, max: xb.length ? xb[1] : undefined, ticks: { color: mu, maxRotation: 0, autoSkip: true, maxTicksLimit: xo ? 11 : 9, stepSize: xo ? xo.step || 1 : undefined, callback: function (v) { return xo ? xo.tick(v) : dlab(Math.round(v)); } }, title: { display: !!xo, text: xo ? xo.label : '', color: mu }, grid: { display: false }, border: { color: bd } },
+      scales: { x: { type: 'linear', min: xb.length ? xb[0] : undefined, max: xb.length ? xb[1] : undefined, afterBuildTicks: xo ? undefined : function (ax) { var a = ax.min, b = ax.max, sp = b - a, st = sp > 1500 ? 6 : sp > 700 ? 3 : sp > 300 ? 2 : sp > 100 ? 1 : 0; ax.$sp = sp; if (!st || !isFinite(a) || !isFinite(b)) return; var d = bxDayStr(Math.ceil(a)), y = +d.slice(0, 4), m = +d.slice(5, 7) - 1, T = []; m = Math.ceil((m + (+d.slice(8, 10) > 1 ? 1 : 0)) / st) * st; for (var g = 0; g < 80; g++) { var yy = y + Math.floor(m / 12), mm = m % 12, x = bxDayNum(yy + '-' + ('0' + (mm + 1)).slice(-2) + '-01'); if (x > b) break; if (x >= a) T.push({ value: x }); m += st; } if (T.length >= 2) ax.ticks = T; }, /* fechas parejas: principio de mes, cada 1, 2, 3 o 6 meses */
+          ticks: { color: mu, maxRotation: 0, autoSkip: true, maxTicksLimit: xo ? 11 : 9, stepSize: xo ? xo.step || 1 : undefined, callback: function (v, i, T) { if (xo) return xo.tick(v); var ax = this, ds = bxDayStr(Math.round(v)); return ax && ax.$sp > 300 ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][+ds.slice(5, 7) - 1] + '-' + ds.slice(2, 4) : dlab(Math.round(v)); } }, title: { display: !!xo, text: xo ? xo.label : '', color: mu }, grid: { display: false }, border: { color: bd } },
         y: { min: yb ? yb[0] : undefined, max: yb && yb[1] != null ? yb[1] : undefined, title: { display: true, text: ylab, color: mu }, ticks: { color: mu, maxTicksLimit: 7, stepSize: yb ? yb[2] : undefined, callback: function (v) { return cv.$yf ? cv.$yf(v) : fm(v, 1) + '%'; } }, grid: { color: function (c) { return c.tick && c.tick.value === 0 ? hexA('#a1a1aa', 0.6) : hexA('#a1a1aa', 0.12); }, lineWidth: function (c) { return c.tick && c.tick.value === 0 ? 1.2 : 1; } }, border: { display: false } } } } });
   }
   var line = function (lbl, data, c) { return { label: lbl, data: data, borderColor: c, backgroundColor: c, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 5, spanGaps: true, tension: 0.2 }; };
@@ -15305,9 +15308,9 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
       var out = [], sp = spG(), t1 = bxToday(), cd = C && C.d ? dn(C.d) : null, pv = t1 - 1; while (!bxIsBiz(pv)) pv--;
       if (typeof mktStarted === 'function' && !mktStarted()) return out;
       Object.keys(J.on).forEach(function (k) {
-        var o = J.on[k]; if (o.t !== 'usd') return; var sym = usym(k, sp); if (!sym) return; sym = sym, L = LV[sym], cl = C.px[sym]; if (!L || !(L.c > 0) || !(L.v > 0)) return; // solo las que operaron hoy
-        var u = L.c < 5 ? 100 : 1, P1 = L.c * u, P0 = null, t0 = pv, src = 'cierre';
-        if (cl && cl[0] > 0 && cd === pv) P0 = cl[0] * (cl[0] < 5 ? 100 : 1); else if (L.pct != null && L.pct > -99) { P0 = P1 / (1 + L.pct / 100); src = 'data912'; }
+        var o = J.on[k]; if (o.t !== 'usd') return; var sym = usym(k, sp); if (!sym) return; sym = sym, L = LV[sym], cl = C.px[sym], nop = !L || !(L.c > 0) || !(L.v > 0); if (nop && !(cl && cl[0] > 0)) return; // los que no operaron hoy van con el cierre anterior, marcados y fuera de las estadísticas
+        var u = nop ? 1 : L.c < 5 ? 100 : 1, P1 = nop ? cl[0] * (cl[0] < 5 ? 100 : 1) : L.c * u, P0 = null, t0 = pv, src = nop ? 'sinop' : 'cierre';
+        if (nop) P0 = P1; else if (cl && cl[0] > 0 && cd === pv) P0 = cl[0] * (cl[0] < 5 ? 100 : 1); else if (L.pct != null && L.pct > -99) { P0 = P1 / (1 + L.pct / 100); src = 'data912'; }
         if (!(P0 > 0)) return;
         var mat = dn(o.mat), fl = o.fl.map(function (f) { return [dn(f[0]), f[1], f[2]]; }), s1 = bxSettle(t1), s0 = bxSettle(t0); if (mat <= s1) return;
         var yt = function (s_, P) { var f = fl.filter(function (x) { return x[0] > s_; }); if (!f.length) return null; var y = tirAt(f, s_, P); if (y == null || y > 1.5 || y < -0.5) return null; var d = bxDur(f, s_, y); return { y: y * 100, md: d ? d.md : null, mac: d ? d.mac : null }; };
