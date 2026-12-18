@@ -17550,7 +17550,7 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     var N = Rg.N, ds = VD.dates, L = ds.length - 1, hoy = hoyS(), live = Rg.live, b0 = Rg.b0, e0 = Rg.e0;
     var d0 = ds[b0], d1 = live ? hoy : ds[e0], s0 = bxSettle(day(d0)), s1 = live ? bxSettle(day(hoy)) : bxSettle(day(ds[e0]));
     var v0 = live ? e0 - N + 2 : b0 + 1; // volumen: las ruedas cerradas del período
-    var HV = !!Rg.h, LQ = window.PXQ || {}, lvE = function (t, fx) { var q = HV && LQ[t]; return q && q.v > 0 && q.c > 0 ? q.v * q.c / 100 * (fx ? fx[e0] || 0 : 1) : 0; }; // en vivo: lo operado hoy hasta ahora (monto = nominales × precio)
+    var HV = !!Rg.h, LV = HV || live, LQ = window.PXQ || {}, lvE = function (t, fx) { var q = LV && LQ[t]; return q && q.v > 0 && q.c > 0 ? q.v * q.c / 100 * (fx ? fx[e0] || 0 : 1) : 0; }; // en vivo: lo operado hoy hasta ahora (monto = nominales × precio)
     $o('resSub').textContent = HV ? 'Hoy en vivo: cierre del ' + fr(d0) + ' contra los precios y el volumen de ahora · se actualiza solo' : Rg.h0 ? 'Hoy no hay rueda abierta: muestra la última rueda cerrada (' + fr(d0) + ' → ' + fr(d1) + ')' : 'Del ' + fr(d0) + ' al ' + fr(d1) + (live ? (typeof mktOpen === 'function' && mktOpen() ? ' (hoy, con los precios de ahora)' : ' (hoy, rueda terminada)') : typeof mktOpen === 'function' && mktOpen() && ST.n === 'c' ? ' · para sumar la rueda de hoy (en curso), poné Hasta hoy' : '') + ' · ' + (N === 1 ? '1 rueda' : N + ' ruedas');
     // dólares por fecha
     var a = ser('AL30'), ad = ser('AL30D'), ac = ser('AL30C'), MEP = [], CCL = [];
@@ -17576,11 +17576,11 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
       });
     });
     // acciones
-    var acc = [], BLS = window.BLS && window.BLS.by, LQA = HV && window.ACCQ && window.ACCQ.lv ? window.ACCQ.lv() || {} : {};
-    Object.keys(DA).forEach(function (t) { var s = ser(t, 1), P0 = pxAt(s, b0), lv = BLS && BLS[t] && BLS[t].c, P1 = live && lv > 0 ? lv : pxAt(s, e0); if (!(P0 > 0) || !(P1 > 0)) return; var la = HV && LQA[t], tot = sumE(s, v0, e0) + (la && la.v > 0 && la.c > 0 ? la.v * la.c : 0), pre = sumE(s, Math.max(0, v0 - 60), v0 - 1) / 60; acc.push({ k: t, fam: 'acc', ret: P1 / P0 - 1, vol: tot, adv: tot / N, pre: pre, unu: pre > 0 ? tot / N / pre : null }); });
+    var acc = [], BLS = window.BLS && window.BLS.by, LQA = LV && window.ACCQ && window.ACCQ.lv ? window.ACCQ.lv() || {} : {};
+    Object.keys(DA).forEach(function (t) { var s = ser(t, 1), P0 = pxAt(s, b0), lv = BLS && BLS[t] && BLS[t].c, P1 = live && lv > 0 ? lv : pxAt(s, e0); if (!(P0 > 0) || !(P1 > 0)) return; var la = LV && LQA[t], tot = sumE(s, v0, e0) + (la && la.v > 0 && la.c > 0 ? la.v * la.c : 0), pre = sumE(s, Math.max(0, v0 - 60), v0 - 1) / 60; acc.push({ k: t, fam: 'acc', ret: P1 / P0 - 1, vol: tot, adv: tot / N, pre: pre, unu: pre > 0 ? tot / N / pre : null }); });
     var xl = [], XS = []; // ONs y provinciales hard dollar: cierres guardados en data/volumen.json (historia de BYMA)
     [['on', window.ONSQ], ['pv', window.PVSQ]].forEach(function (z) { var Q = z[1], H = []; if (!Q || !Q.hist) return; try { H = Q.hist(function () { if (isAct()) paint(); }) || []; } catch (e) { H = []; }
-      H.forEach(function (o) { var s = ser(o.sym); if (!s) return; XS.push([z[0], o.sym]); var lqo = HV && LQ[o.sym], P0 = pxAt(s, b0), P1 = lqo && lqo.c > 0 ? lqo.c : pxAt(s, e0); if (!(P0 > 0) || !(P1 > 0) || Math.abs(P1 / P0 - 1) > Math.min(0.5, 0.15 * Math.sqrt(N))) return; /* saltos raros de un cierre (precio mal cargado) afuera */ var FX = o.sym.slice(-1) === 'C' ? CCL : MEP, tot = sumE(s, v0, e0, FX) + lvE(o.sym, FX), pre = sumE(s, Math.max(0, v0 - 60), v0 - 1, FX) / 60;
+      H.forEach(function (o) { var s = ser(o.sym); if (!s) return; XS.push([z[0], o.sym]); var lqo = LV && LQ[o.sym], P0 = pxAt(s, b0), P1 = lqo && lqo.c > 0 ? lqo.c : pxAt(s, e0); if (!(P0 > 0) || !(P1 > 0) || Math.abs(P1 / P0 - 1) > Math.min(0.5, 0.15 * Math.sqrt(N))) return; /* saltos raros de un cierre (precio mal cargado) afuera */ var FX = o.sym.slice(-1) === 'C' ? CCL : MEP, tot = sumE(s, v0, e0, FX) + lvE(o.sym, FX), pre = sumE(s, Math.max(0, v0 - 60), v0 - 1, FX) / 60;
         if (tot > 0) xl.push({ k: o.k, fam: z[0], ret: P1 / P0 - 1, vol: tot, adv: tot / N, pre: pre, unu: pre > 0 ? tot / N / pre : null }); }); });
     var liq = rows.filter(function (r) { return r.vol > 0; }), accL = acc.filter(function (r) { return r.vol > 0; });
     try { mixCalc(U, XS, MEP, CCL); } catch (e) { MIX = null; }
@@ -17653,12 +17653,6 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     var gl = sec('Precio', 'variación % del período · en bonos, retorno total (precio + cupones y amortizaciones cobrados)') + bars(ttl + ' · suben', upL, function (r) { return r.ret; }, function (x) { return pc(x); }, UP, sub2) + bars(ttl + ' · bajan', dnL, function (r) { return r.ret; }, function (x) { return pc(x); }, DN, sub2);
     var glA = gf === 'all' ? bars('Panel líder · suben', aR.filter(function (r) { return r.ret > 1e-6; }).slice(0, 10), function (r) { return r.ret; }, function (x) { return pc(x); }, UP) + bars('Panel líder · bajan', aR.slice().reverse().filter(function (r) { return r.ret < -1e-6; }).slice(0, 10), function (r) { return r.ret; }, function (x) { return pc(x); }, DN) : '';
     gl += glA;
-    if (gf === 'all' || GS && (GS.usd || GS.fija)) {
-      gl += sec('Tasa', 'variación de la TIR en puntos básicos · si la tasa baja, el precio sube (verde); si sube, el precio baja (rojo)');
-      var Y = pool.filter(function (r) { return r.dy != null; }).sort(function (x, y) { return x.dy - y.dy; }), tS = function (r) { return (gf === 'all' || gf === 'multi' ? famS(r) : '') + '<small>' + (r.fam === 'usd' ? 'TIR ' : 'TEA ') + nf(r.y1 * 100, 2) + '%</small>'; };
-      gl += bars('Tasa · bajó (precio sube)', Y.filter(function (r) { return r.dy < 0; }).slice(0, 10), function (r) { return r.dy; }, function (x) { return bp(x); }, UP, tS) +
-        bars('Tasa · subió (precio baja)', Y.slice().reverse().filter(function (r) { return r.dy > 0; }).slice(0, 10), function (r) { return r.dy; }, function (x) { return bp(x); }, DN, tS);
-    }
     $o('resGL').innerHTML = gl;
     famPaint('resGF', 'gf');
 
