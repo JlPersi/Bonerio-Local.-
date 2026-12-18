@@ -311,10 +311,10 @@ Chart.defaults.font.family = "Inter, system-ui, -apple-system, sans-serif"; // t
     if (o) { var R = o[1] - o[0], lo = Math.min(o[0], s.min), hi = Math.max(o[1], s.max); if (hi - lo <= 1.35 * R && hi - lo <= 1.35 * r) { s.min = lo; s.max = hi; } }
     M[k] = [s.min, s.max];
   } });
-  Chart.register({ id: 'ejeAire', afterDataLimits: function (ch, a) { // el eje de valores: las tasas arrancan en 0 y el mínimo o el máximo no se pegan al borde (6% de aire)
+  Chart.register({ id: 'ejeAire', afterDataLimits: function (ch, a) { // el eje de valores: las tasas arrancan en 0 si el mínimo está cerca (menos de la mitad del máximo; si oscilan entre 20 y 30, no) y el mínimo o el máximo no se pegan al borde (6% de aire)
     var s = a && a.scale, op = s && s.options || {}; if (!s || s.type !== 'linear' || s.axis !== ((ch.config.options || {}).indexAxis === 'y' ? 'x' : 'y') || !isFinite(s.min) || !isFinite(s.max) || s.max < s.min) return;
     var fx0 = op.min != null || op.suggestedMin != null, fx1 = op.max != null || op.suggestedMax != null, r = (s.max - s.min) || Math.abs(s.max) || 1, t = String((op.title && op.title.text) || '');
-    if (!fx0) { if (s.min > 0 && /%|\bpb\b|\bTE[AM]\b|\bTNA\b|\bTIR\b|[Tt]asa|[Rr]endimiento|[Dd]evaluaci/.test(t) && !op.stacked) s.min = 0; else if (s.min !== 0) s.min = s.min > 0 ? Math.max(0, s.min - r * 0.06) : s.min - r * 0.06; }
+    if (!fx0) { if (s.min > 0 && s.min <= s.max * 0.5 && /%|\bpb\b|\bTE[AM]\b|\bTNA\b|\bTIR\b|[Tt]asa|[Rr]endimiento|[Dd]evaluaci/.test(t) && !op.stacked) s.min = 0; else if (s.min !== 0) s.min = s.min > 0 ? Math.max(0, s.min - r * 0.06) : s.min - r * 0.06; }
     if (!fx1 && s.max !== 0) s.max = s.max + r * 0.06;
   }, beforeBuildTicks: function (ch, a) { var s = a && a.scale; if (s && s._range && s.min >= 0 && s._range.min < 0 && (s.options || {}).min == null) s._range.min = 0; } }); // el «grace» del gráfico no lleva debajo de 0 un eje que arranca en 0 (si no, aparece un −5%)
   Chart.register({ id: 'estiloComun', beforeUpdate: function (ch) {
