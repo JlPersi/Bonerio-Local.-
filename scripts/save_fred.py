@@ -7,13 +7,16 @@ import csv, io, json, os, sys, urllib.request, datetime
 
 DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 OUT = os.path.join(DIR, "fred_spreads.json")
-SERIES = ["BAMLEMHBHYCRPIOAS", "BAMLH0A2HYB", "BAMLEMRLCRPILAOAS", "BAMLH0A3HYC", "BAMLEMPBPUBSICRPIOAS"]  # el último: emisores del sector público de emergentes (cuasi soberanos), proxy del riesgo soberano de los pares
+SERIES = ["BAMLEMHBHYCRPIOAS", "BAMLH0A2HYB", "BAMLEMRLCRPILAOAS", "BAMLH0A3HYC", "BAMLEMPBPUBSICRPIOAS",
+          "BAMLC0A0CM", "BAMLH0A0HYM2", "BAMLH0A1HYBB", "BAMLEMCBPIOAS", "BAMLEMIBHGCRPIOAS"]  # el último: emisores del sector público de emergentes (cuasi soberanos), proxy del riesgo soberano de los pares
 # macro de EEUU para el graficador: data/fred/<id>.json = {"d": [[fecha, valor]]}, en las unidades de FRED (las diarias desde 2000)
 MACRO = ["CPIAUCSL", "CPILFESL", "PCEPILFE", "DFF", "DGS3MO", "DGS5", "DGS30", "T10Y2Y", "T10YIE", "T5YIE", "T5YIFR", "DFII10", "UNRATE", "PAYEMS",
          "A191RL1Q225SBEA", "INDPRO", "UMCSENT", "WALCL", "M2SL", "DTWEXBGS", "SP500", "NASDAQCOM", "VIXCLS", "DCOILWTICO", "DCOILBRENTEU", "MORTGAGE30US",
          # índices de bonos ICE BofA, total return (para la frontera eficiente del graficador): grado de inversión y high yield por calificación y plazo, emergentes
          "BAMLCC0A0CMTRIV", "BAMLCC0A1AAATRIV", "BAMLCC0A2AATRIV", "BAMLCC0A3ATRIV", "BAMLCC0A4BBBTRIV", "BAMLCC1A013YTRIV", "BAMLCC2A035YTRIV", "BAMLCC3A057YTRIV", "BAMLCC4A0710YTRIV", "BAMLCC7A01015YTRIV", "BAMLCC8A015PYTRIV",
-         "BAMLHYH0A0HYM2TRIV", "BAMLHYH0A1BBTRIV", "BAMLHYH0A2BTRIV", "BAMLHYH0A3CMTRIV", "BAMLEMCBPITRIV", "BAMLEMIBHGCRPITRIV", "BAMLEMHBHYCRPITRIV", "BAMLEMRLCRPILATRIV"]
+         "BAMLHYH0A0HYM2TRIV", "BAMLHYH0A1BBTRIV", "BAMLHYH0A2BTRIV", "BAMLHYH0A3CMTRIV", "BAMLEMCBPITRIV", "BAMLEMIBHGCRPITRIV", "BAMLEMHBHYCRPITRIV", "BAMLEMRLCRPILATRIV",
+         # rendimiento efectivo (yield, %) de los índices corporativos: para comparar la TIR de una ON
+         "BAMLEMRLCRPILAEY", "BAMLEMCBPIEY", "BAMLEMIBHGCRPIEY", "BAMLEMHBHYCRPIEY", "BAMLC0A0CMEY", "BAMLC0A4CBBBEY", "BAMLH0A0HYM2EY", "BAMLH0A1HYBBEY", "BAMLH0A2HYBEY"]
 MDIR = os.path.join(DIR, "fred")
 
 
