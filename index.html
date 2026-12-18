@@ -19396,17 +19396,37 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     for (var n = 0; n < 60; n++) { var m = (lo + hi) / 2; if (pv(m) > P) lo = m; else hi = m; } var y = (lo + hi) / 2, mc = 0;
     fl.forEach(function (q) { var u = (q[0] - s) / 365; mc += u * q[1] / Math.pow(1 + y, u); }); return { y: y, md: mc / P / (1 + y) };
   }
-  function addEmis() { // por empresa: la TIR de sus ONs en dólares, ponderada por lo que queda en circulación por la duration
-    if (EMS) return Promise.resolve(); return Promise.all([J('data/ons.json'), J('data/ons_emisores.json'), J('data/ons_vn.json')]).then(function (r) { if (EMS) return; EMS = true;
-      var ON = r[0].on || {}, EN = r[1] || {}, VN = (r[2] && r[2].t) || {}, BY = {};
+  function addEmis() { // por empresa: la TIR de sus ONs en dólares (o su spread contra el Treasury de la misma duration), ponderada por lo que queda en circulación por la duration
+    if (EMS) return Promise.resolve(); return Promise.all([J('data/ons.json'), J('data/ons_emisores.json'), J('data/ons_vn.json'), J('data/ust.json').catch(function () { return null; }), J('data/calificaciones.json').catch(function () { return {}; })]).then(function (r) { if (EMS) return; EMS = true;
+      var ON = r[0].on || {}, EN = r[1] || {}, VN = (r[2] && r[2].t) || {}, U = r[3], CAL = r[4] || {}, BY = {};
+      var isNY = function (k) { var v = VN[k] || [], l = String(v[4] || '').toLowerCase(), is = String(v[6] || '').slice(0, 2); return /extranjer/.test(l) || !/nacional|argentin/.test(l) && (is === 'US' || is === 'XS'); }; // ley extranjera (NY): ficha técnica de BYMA o ISIN internacional
+      var uk = U && U.d ? Object.keys(U.d).sort() : [], uAt = function (ds, yrs) { var lo = 0, hi = uk.length - 1, k = -1; while (lo <= hi) { var m = (lo + hi) >> 1; if (uk[m] <= ds) { k = m; lo = m + 1; } else hi = m - 1; } if (k < 0 || bxDayNum(ds) - bxDayNum(uk[k]) > 7) return null; var r = U.d[uk[k]], P = U.plazos, y = null; if (r && P) { if (yrs <= P[0]) y = r[0]; else { y = r[P.length - 1]; for (var i = 1; i < P.length; i++) if (yrs <= P[i]) { y = r[i - 1] + (yrs - P[i - 1]) / (P[i] - P[i - 1]) * (r[i] - r[i - 1]); break; } } } return y == null ? null : Math.pow(1 + y / 200, 2) - 1; }; // Treasury a esa duration, de rendimiento semestral a efectivo anual (como la TIR de la ON)
       Object.keys(ON).forEach(function (k) { var o = ON[k]; if (o.t !== 'usd' || !o.fl || !EN[k] || !VN[k]) return; (BY[EN[k]] = BY[EN[k]] || []).push(k); });
-      Object.keys(BY).sort().forEach(function (em) { var ks = BY[em];
-        add('Empresas · TIR de sus ONs en US$', 'e:' + em, em + ' · TIR de sus ONs (' + ks.length + ')', '% USD', function () { return vol().then(function (D) {
-          var A = {}; ks.forEach(function (k) { var o = ON[k], F = (o.fp || []).concat(o.fl).map(function (q) { return [bxDayNum(q[0]), +q[1], +q[2]]; }).sort(function (a, b) { return a[0] - b[0]; }), px = volC(D, k + 'D'), out = +VN[k][1] || +VN[k][0] || 0;
-            Object.keys(px).forEach(function (ds) { var t = bxDayNum(ds), s = t + 1, fut = F.filter(function (q) { return q[0] > s; }); if (!fut.length) return; var am = 0; F.forEach(function (q) { if (q[0] <= t) am += q[1] - q[2]; });
-              var z = ytm(fut.map(function (q) { return [q[0], q[1]]; }), s, px[ds]); if (!z || z.y < -0.05 || z.y > 0.6 || !(z.md > 0)) return; var w = out * Math.max(0, 1 - am / 100) * z.md; if (!(w > 0)) return;
-              var a = A[t] || (A[t] = [0, 0]); a[0] += w * z.y; a[1] += w; }); });
-          return Object.keys(A).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return [t, A[t][0] / A[t][1] * 100]; }); }); });
+      var calT = function (em) { var c = CAL[em]; return c && c.cal ? 'Calificación local: ' + c.cal + (c.ag ? ' (' + c.ag + (c.persp ? ', perspectiva ' + c.persp.toLowerCase() : '') + (c.fecha ? ', ' + c.fecha.split('-').reverse().join('/') : '') + ')' : '') + '. Es escala nacional: no equivale a BB o B internacional.' : 'Sin calificación cargada.'; };
+      var mk = function (em, ks, id, cab, spr) { // cab: precio cable (especie C); spr: spread contra el Treasury en pb
+        return function () { return vol().then(function (D) {
+          var A = {}, M = {}, fx = cab ? (function () { var a = volC(D, 'AL30C'), b = volC(D, 'AL30D'), o = {}; Object.keys(a).forEach(function (d) { if (b[d] > 0) o[d] = a[d] / b[d]; }); return o; })() : null;
+          ks.forEach(function (k) { var o = ON[k], F = (o.fp || []).concat(o.fl).map(function (q) { return [bxDayNum(q[0]), +q[1], +q[2]]; }).sort(function (a, b) { return a[0] - b[0]; }), pD = volC(D, k + 'D'), pC = cab ? volC(D, k + 'C') : null, out = +VN[k][1] || +VN[k][0] || 0;
+            var days = {}; Object.keys(pD).forEach(function (d) { days[d] = 1; }); if (pC) Object.keys(pC).forEach(function (d) { days[d] = 1; });
+            Object.keys(days).forEach(function (ds) { var P = cab ? (pC[ds] > 0 ? pC[ds] : pD[ds] > 0 && fx[ds] > 0 ? pD[ds] * fx[ds] : 0) : pD[ds]; if (!(P > 0)) return; // cable: la especie C; si no operó ese día, la D llevada a cable con el canje del AL30
+              var t = bxDayNum(ds), s = t + 1, fut = F.filter(function (q) { return q[0] > s; }); if (!fut.length) return; var am = 0; F.forEach(function (q) { if (q[0] <= t) am += q[1] - q[2]; });
+              var z = ytm(fut.map(function (q) { return [q[0], q[1]]; }), s, P); if (!z || z.y < -0.05 || z.y > 0.6 || !(z.md > 0)) return; var w = out * Math.max(0, 1 - am / 100) * z.md; if (!(w > 0)) return;
+              var v = z.y; if (spr) { var tr = uAt(ds, z.md); if (tr == null) return; v = z.y - tr; }
+              var a = A[t] || (A[t] = [0, 0, 0]); a[0] += w * v; a[1] += w; a[2] += w * z.md; }); });
+          var T = Object.keys(A).map(Number).sort(function (a, b) { return a - b; }); if (T.length) { var L = A[T[T.length - 1]]; CAT[id].mdL = L[2] / L[1]; }
+          return T.map(function (t) { return [t, A[t][0] / A[t][1] * (spr ? 10000 : 100)]; }); }); };
+      };
+      var dx = function (em, n, cab, spr, ny) { return function () { var c = CAT[(spr ? 'es' : cab ? 'ec' : 'e') + (ny ? 'ny' : '') + ':' + em] || {};
+        return (spr ? 'Spread de cada ON contra el Treasury de su misma duration (TIR de la ON menos el Treasury interpolado a su duration modificada, pasado a efectivo anual), en pb' : 'TIR efectiva anual en US$ de cada ON') + ', promediado con peso monto en circulación × duration modificada. ' + (ny ? 'Solo las ONs de ley extranjera (NY), ' + n + '. ' : 'Todas las ONs hard dollar del emisor (ley NY y ley local), ' + n + '. ') +
+          (cab ? 'Precio cable: la especie C en BYMA; el día que no operó, la D llevada a cable con el canje del AL30. ' : 'Precio MEP: la especie D en BYMA (para comparar con índices del exterior, mejor la versión en cable). ') +
+          (spr ? 'Comparalo con el OAS de los índices ICE BofA (Riesgo y spreads): el ajuste por duration saca la pendiente de la curva de EE.UU. ' : 'Sin ajustar por duration: contra un índice, parte de la diferencia puede ser plazo y no crédito (usá la versión spread contra Treasuries). ') +
+          (c.mdL ? 'Duration modificada promedio hoy: ' + nf(c.mdL, 1) + ' años. ' : '') + calT(em); }; };
+      Object.keys(BY).sort().forEach(function (em) { var ks = BY[em], kn = ks.filter(isNY), n = ks.length + (ks.length === 1 ? ' ON' : ' ONs'), nn = kn.length + (kn.length === 1 ? ' ON' : ' ONs');
+        add('Empresas · TIR de sus ONs en US$', 'e:' + em, em + ' · TIR de sus ONs (' + ks.length + ')', '% USD', mk(em, ks, 'e:' + em, false, false)); CAT['e:' + em].dx = dx(em, n, false, false, false);
+        add('Empresas · TIR de sus ONs en US$', 'ec:' + em, em + ' · TIR de sus ONs en cable (' + ks.length + ')', '% USD', mk(em, ks, 'ec:' + em, true, false)); CAT['ec:' + em].dx = dx(em, n, true, false, false);
+        if (kn.length) { add('Empresas · TIR de sus ONs en US$', 'ecny:' + em, em + ' · TIR de sus ONs ley NY en cable (' + kn.length + ')', '% USD', mk(em, kn, 'ecny:' + em, true, false)); CAT['ecny:' + em].dx = dx(em, nn, true, false, true); }
+        if (U) { add('Empresas · spread de sus ONs contra Treasuries', 'es:' + em, em + ' · spread de sus ONs contra Treasuries (' + ks.length + ')', 'pb', mk(em, ks, 'es:' + em, true, true)); CAT['es:' + em].dx = dx(em, n, true, true, false);
+          if (kn.length) { add('Empresas · spread de sus ONs contra Treasuries', 'esny:' + em, em + ' · spread ley NY contra Treasuries (' + kn.length + ')', 'pb', mk(em, kn, 'esny:' + em, true, true)); CAT['esny:' + em].dx = dx(em, nn, true, true, true); } }
       }); }).catch(function () {});
   }
   var SPLP = null;
@@ -19436,6 +19456,7 @@ body.sn-mini #sideNav .sn-u{justify-content:center;padding:12px 0}body.sn-mini #
     return out;
   }
   var defOf = function (id) { var c = CAT[id] || {}, n = c.n || id, u = String(c.ru || ''), m; /* qué es cada serie: fuente y definición */
+    if (c.dx) return typeof c.dx === 'function' ? c.dx() : c.dx;
     if (/^fut:/.test(id)) return 'Futuro del contrato más cercano (serie continua de Yahoo Finance, ' + id.slice(4) + '=F), sin ajuste por roll: cuando vence un contrato y pasa al siguiente puede haber un salto que no es movimiento de precio.';
     if (id === 'us:DCOILBRENTEU') return 'Brent spot (Europe Brent Spot Price FOB) que publica la EIA, vía FRED. No es el Dated de Platts ni el futuro. Los días sin cotización quedan sin dato.';
     if ((m = /^us:(.+)/.exec(id))) return 'FRED (Reserva Federal de St. Louis), serie ' + m[1] + '.';
