@@ -8711,7 +8711,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       '<div class="rs"><h4 style="margin:0 0 4px">Simulador</h4><p class="note" style="margin:0 0 14px">Cuántos dólares terminás teniendo si hacés el carry con un bono.</p><div class="sim"><div class="rc">' +
       '<label>Bono<select id="cyK1"></select></label><label>Ponés (US$)<input id="cyUS" type="number" step="500"></label><label>Precio (cada 100 VN)<input id="cyPx" type="number" step="0.01"></label><label>Dólar al vencimiento<input id="cyF1" type="number" step="1"></label>' +
       '<div class="chips" id="cyQ"><button data-q="techo">Techo</button><button data-q="fut">Futuro</button><button data-q="rem">REM</button><button data-q="hoy">Igual que hoy</button></div></div>' +
-      '<div><div class="flow" id="cyFl"></div><div class="res" id="cyO"></div></div></div></div>' +
+      '<div><div class="flow" id="cyFl"></div><div class="res" id="cyO"></div><div class="sc" style="overflow:auto;margin-top:12px"><table class="rt" id="cyFx"></table></div><p class="note" id="cyFxN" style="margin-top:6px"></p></div></div></div>' +
       '<div class="hl" style="margin-top:18px"><p><b>Cómo se lee</b></p><ul>' +
       '<li><b>El carry</b>: vendés dólares al MEP, CCL u oficial de hoy, comprás la Lecap y al vencimiento volvés a dólares. Retorno en USD = (pago / precio) × (dólar de hoy / dólar al vencimiento) − 1. La TEA lo anualiza: (1 + retorno)<sup>365/días</sup> − 1.</li>' +
       '<li><b>Dólar de breakeven</b>: el dólar al vencimiento que deja el carry en cero. Si está <b>por encima del techo de la banda</b>, el carry le gana al dólar aunque el oficial termine en el techo (mientras la banda siga vigente).</li>' +
@@ -8744,6 +8744,15 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       '<div><small>Salís</small><b>US$ ' + nf(out, 0) + '</b><span>a $ ' + nf(S1, 2) + '</span></div>';
     o.className = 'res ' + (ok ? 'ok' : 'no');
     o.innerHTML = '<b class="' + (ok ? 'up' : 'dn') + '">' + (ok ? 'Ganás' : 'Perdés') + ' US$ ' + nf(Math.abs(out - us), 0) + '</b><span><em>' + sg(ru * 100, 2) + '%</em> directo · <em>' + sg(tea(ru, r.o.d) * 100, 1) + '%</em> TEA en dólares</span><span>Breakeven <em>$ ' + nf(X.S0 * r.pay / P, 2) + '</em>' + (r.tc ? ' · techo al vencimiento $ ' + nf(r.tc, 2) : '') + '</span>';
+    var FX = X.FX || {}, NM = X.NM || {}, bz = ST.q === 'hoy' ? null : ST.q ? FX.ofi : FX[X.b]; // el dólar de salida es del oficial (techo, futuro, REM) o del de entrada (propio)
+    var KS = ['ofi', 'mep', 'ccl'].filter(function (k) { return FX[k]; }), NK = function (k) { return k === 'ofi' ? 'A3500' : NM[k]; }, SX = {}; KS.forEach(function (k) { SX[k] = bz ? S1 * FX[k] / bz : FX[k]; }); // el dólar de salida de cada tipo, con la brecha de hoy
+    $('cyFx').innerHTML = '<thead><tr><th class="l">Entrás al<small>dólar de hoy</small></th><th>Ponés<small>en pesos</small></th><th>Cobrás<small>en pesos</small></th><th>Breakeven<small>dólar de salida</small></th>' + KS.map(function (k, i) { return '<th' + (i ? '' : ' class="sep"') + '>Salís al ' + NK(k) + '<small>$ ' + nf(SX[k], 2) + ' · US$</small></th>'; }).join('') + '</tr></thead><tbody>' +
+      KS.map(function (k) {
+        var s0 = FX[k], a = us * s0, fn = a / P * r.pay;
+        return '<tr' + (k === X.b ? ' style="background:rgba(255,197,66,.07)"' : '') + '><td class="l"><b>' + NK(k) + '</b><br><small style="color:var(--mu)">$ ' + nf(s0, 2) + '</small></td><td>$ ' + nf(a, 0) + '</td><td>$ ' + nf(fn, 0) + '</td><td>$ ' + nf(s0 * r.pay / P, 2) + '</td>' +
+          KS.map(function (k2, i) { var x = fn / SX[k2]; return '<td' + (i ? '' : ' class="sep"') + '><span class="' + (x >= us ? 'up' : 'dn') + '">' + nf(x, 0) + '</span><br><small style="color:var(--mu)">' + sg((x / us - 1) * 100, 1) + '%</small></td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody>';
+    $('cyFxN').textContent = 'La misma operación (US$ ' + nf(us, 0) + ' en ' + r.o.k + ' a $ ' + nf(P, 2) + ') con cada dólar de entrada y de salida. El dólar de salida de cada tipo parte del elegido arriba ($ ' + nf(S1, 2) + (ST.q && ST.q !== 'hoy' ? ', que es del A3500' : ST.q === 'hoy' ? ', el de hoy' : ', en ' + NK(X.b)) + ') y mantiene la brecha de hoy. En la diagonal (entrás y salís con el mismo dólar) el resultado es igual; fuera de ella suma o resta la brecha. En amarillo, el dólar de entrada elegido.';
     var f = $('cyF1'); if (f && document.activeElement !== f) f.value = Math.round(S1 * 100) / 100; var p = $('cyPx'); if (p && document.activeElement !== p) p.value = Math.round(P * 100) / 100;
     var u = $('cyUS'); if (u && document.activeElement !== u) u.value = us;
     document.querySelectorAll('#cyQ button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-q') === ST.q); });
@@ -8785,7 +8794,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
       // simulador
       var sel = $('cyK1'); if (!ST.k || !ROWS.some(function (r) { return r.o.k === ST.k; })) ST.k = ROWS.length > 2 ? ROWS[2].o.k : ROWS[0] && ROWS[0].o.k;
       sel.innerHTML = ROWS.map(function (r) { return '<option' + (r.o.k === ST.k ? ' selected' : '') + '>' + r.o.k + '</option>'; }).join('');
-      X = { S0: S0, r: ROWS.filter(function (r) { return r.o.k === ST.k; })[0] }; calc();
+      X = { S0: S0, FX: FX, b: ST.b, NM: NM, r: ROWS.filter(function (r) { return r.o.k === ST.k; })[0] }; calc();
       // gráfico: el techo de la banda, los futuros, el REM y el breakeven de cada Lecap, por fecha de vencimiento
       var x1 = Math.max.apply(null, ROWS.map(function (r) { return r.o.mat; }).concat([s0 + 60])) + 10, tp = [], k;
       for (k = s0; k <= x1; k += 5) tp.push({ x: k, y: techo(k) });
