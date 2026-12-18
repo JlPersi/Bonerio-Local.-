@@ -17414,8 +17414,6 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     '<div class="rcmp"><label>Comparar contra<select id="resCm"><option value="">No comparar</option><option value="prev">El período anterior</option><option value="c">Otro período (elegí las fechas)</option></select></label><label>Comparación desde<input type="date" id="resC1"></label><label>Comparación hasta<input type="date" id="resC2"></label></div></div>' +
     '<div class="rkps" id="resKp"></div><p class="nar" id="resNar">Calculando…</p>' +
     '<p class="note">El período va del cierre de la rueda de base al de la última (o al precio de ahora, con la rueda abierta). Riesgo país de ArgentinaDatos; MEP y CCL de AL30; brecha contra el A3500. Amplitud: cuántas especies de renta fija soberana subieron y cuántas bajaron de precio. Volumen diario: promedio por rueda del período, contra el de las 60 ruedas anteriores.</p></div>' +
-    '<div class="card sx" id="resCmp" style="display:none;margin-top:24px"><div class="sxh"><div style="min-width:0"><p class="qh">Ganadores y perdedores del período comparado</p><p class="qs keep" id="resCmpS">Lo que más subió y más bajó de precio en el período de comparación.</p></div>' + RDL('resCmp', 'Resumen_comparacion') + '</div><div class="wrap" id="resCmpT"></div>' +
-    '<p class="note">Solo entran los bonos que siguen vigentes hoy, así los dos períodos se miden sobre las mismas especies. Retorno total: precio más los cupones y amortizaciones cobrados en cada período.</p></div>' +
     '<div class="sbn" id="resNav"><button type="button" data-g="cur">Curvas y variación</button><button type="button" data-g="gl">Ganadores y perdedores</button><button type="button" data-g="vol">Volumen</button></div>' +
     '<div data-pane="cur"><div id="resVd"></div><p class="note" style="margin-top:12px">Es la misma tarjeta de Variación diaria, con el período de arriba: elegí el grupo (hard dollar, Lecaps, CER, TAMAR, duales, dólar linked, ONs, provinciales o acciones). Las ONs y provinciales usan los cierres guardados (con la historia de BYMA desde nov-24).</p></div>' +
     '<div data-pane="gl"><div class="card sx" id="resGlC"><div class="sxh"><div style="min-width:0"><p class="qh">Ganadores y perdedores</p><p class="qs keep">Lo que más subió y más bajó de precio en el período. Elegí la familia: bonos soberanos, ONs, provinciales o acciones del panel líder.</p></div>' + RDL('resGlC', 'Ganadores_y_perdedores') + '</div><div class="seg rsf" id="resGF"></div><div class="bars" id="resGL"></div>' +
@@ -17460,9 +17458,9 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     [].forEach.call(root.querySelectorAll('#' + id + ' button'), function (b) { var f = b.getAttribute('data-f'), m = f === 'all' ? !v.length : v.indexOf(f) >= 0; b.classList.toggle('on', m && !(x && f !== 'all')); b.classList.toggle('ex', m && x && f !== 'all'); });
     var xb = root.querySelector('button[data-x="' + k + '"]'); if (xb) { xb.classList.toggle('on', x); xb.style.display = v.length ? '' : 'none'; } };
 
-  root.querySelector('#resPer').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (!b) return; ST.n = b.getAttribute('data-v'); if (ST.n === 'c' && !ST.a1 && VD) { var dd = VD.dates; ST.a1 = dd[dd.length - 6]; ST.a2 = dd[dd.length - 1]; } save(); draw(); };
+  root.querySelector('#resPer').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (!b) return; ST.n = b.getAttribute('data-v'); if (ST.n === 'c' && !ST.a1 && VD) { var dd = VD.dates; ST.a1 = dd[dd.length - 6]; ST.a2 = typeof mktStarted === 'function' && mktStarted() && dd[dd.length - 1] < hoyS() ? hoyS() : dd[dd.length - 1]; } save(); draw(); };
   root.querySelector('#resCtl').onchange = function (e) { var t = e.target; if (!t.id) return; var k = { resA1: 'a1', resA2: 'a2', resCm: 'cmp', resC1: 'c1', resC2: 'c2' }[t.id]; if (!k) return; ST[k] = t.value;
-    if (k === 'cmp' && ST.cmp === 'c' && !ST.c1) { var A = VD && rng(ST.n, ST.a1, ST.a2); if (A) { ST.c1 = VD.dates[Math.max(0, A.b0 - A.N)]; ST.c2 = VD.dates[A.b0]; } } save(); draw(); };
+    if (k === 'cmp' && ST.cmp) ST.sub = 'gl'; if (k === 'cmp' && ST.cmp === 'c' && !ST.c1) { var A = VD && rng(ST.n, ST.a1, ST.a2); if (A) { ST.c1 = VD.dates[Math.max(0, A.b0 - A.N)]; ST.c2 = VD.dates[A.b0]; } } save(); draw(); };
   function upCtl() {
     var c = ST.n === 'c', m = ST.cmp === 'c', set = function (id, v, show) { var el = $(id); if (el) { if (v != null) el.value = v; if (show != null) el.parentNode.style.display = show ? '' : 'none'; } };
     set('resA1', ST.a1, c); set('resA2', ST.a2, c); set('resCm', ST.cmp); set('resC1', ST.c1, m); set('resC2', ST.c2, m);
@@ -17519,7 +17517,7 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
   }
   var hoyS = function () { return new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); };
   function rng(n, d1s, d2s) { // {b0, e0, live, N}: el período que se elige
-    var ds = VD.dates, L = ds.length - 1, hoy = hoyS(), lv = typeof mktStarted === 'function' && mktStarted() && !(typeof mktOpen === 'function' && mktOpen()) && ds[L] < hoy; // es el resumen del día: la rueda de hoy entra recién cuando terminó (a las 17); mientras opera, está Variación diaria
+    var ds = VD.dates, L = ds.length - 1, hoy = hoyS(), lv = typeof mktStarted === 'function' && mktStarted() && ds[L] < hoy; // la rueda de hoy entra con los precios de ahora, también mientras opera (se repinta cada minuto)
     if (n === 'h') { if (typeof mktStarted === 'function' && mktStarted() && ds[L] < hoy) return { b0: L, e0: L, live: true, N: 1, h: 1 }; var r1 = rng('1'); if (r1) r1.h0 = 1; return r1; } // hoy en vivo: el último cierre contra lo operado hasta ahora (sin rueda hoy: la última cerrada)
     if (n === 'c') { if (!d1s || !d2s || d2s <= d1s) return null; var ix = function (d) { var k = -1; for (var q = 0; q <= L; q++) if (ds[q] <= d) k = q; return k; };
       var b0 = ix(d1s), e0 = ix(d2s); if (b0 < 1 || e0 <= b0 && !(lv && d2s >= hoy)) return null; var live = lv && d2s >= hoy && e0 === L; return { b0: b0, e0: e0, live: live, N: live ? e0 - b0 + 1 : e0 - b0 }; }
@@ -17542,17 +17540,18 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     if (!A || A.b0 < 1) { $('resSub').textContent = ST.n === 'c' ? 'Elegí un Desde anterior al Hasta.' : ''; return; }
     try { mountVd(A); } catch (e) { console.error('res vard', e); }
     var SA = core(A); if (!SA) return;
-    var Bq = null; if (ST.cmp === 'prev') Bq = { b0: A.b0 - A.N, e0: A.live ? A.b0 - 1 : A.b0, live: false, N: A.N }; else if (ST.cmp === 'c') Bq = rng('c', ST.c1, ST.c2);
-    var box = $('resCmp'); if (!Bq || Bq.b0 < 1) { box.style.display = 'none'; return; }
+    var Bq = null; if (ST.cmp === 'prev') Bq = { b0: A.b0 - A.N, e0: A.b0, live: false, N: A.N }; else if (ST.cmp === 'c') Bq = rng('c', ST.c1, ST.c2);
+    if (!Bq || Bq.b0 < 1) return;
     DRAW = false; var SB = null; try { SB = core(Bq); } finally { DRAW = true; }
-    if (SB) { box.style.display = ''; $('resCmpT').innerHTML = '<div class="bars" style="text-align:left">' + (SB.gl || '') + '</div>'; $('resCmpS').textContent = 'Del ' + fr2(SB.d0) + ' al ' + fr2(SB.d1) + ': lo que más subió y más bajó de precio, con la familia elegida en Ganadores y perdedores (más abajo).'; var sb = $('resSub'); if (sb) sb.textContent += ' · comparado con ' + fr2(SB.d0) + ' → ' + fr2(SB.d1) + ' en la tarjeta de abajo'; } else box.style.display = 'none';
+    if (SB) { var col = function (S, t) { return '<div style="min-width:0"><p class="qs" style="margin:0 0 8px;font-weight:700;color:var(--tx)">' + t + ' · ' + fr2(S.d0) + ' → ' + fr2(S.d1) + '</p><div class="bars">' + (S.gl || '') + '</div></div>'; };
+      $('resGL').innerHTML = '<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:32px">' + col(SA, 'Período elegido') + col(SB, 'Comparado') + '</div>'; var sb = $('resSub'); if (sb) sb.textContent += ' · comparado con ' + fr2(SB.d0) + ' → ' + fr2(SB.d1) + ' en Ganadores y perdedores'; }
   }
   function core(Rg) {
     var N = Rg.N, ds = VD.dates, L = ds.length - 1, hoy = hoyS(), live = Rg.live, b0 = Rg.b0, e0 = Rg.e0;
     var d0 = ds[b0], d1 = live ? hoy : ds[e0], s0 = bxSettle(day(d0)), s1 = live ? bxSettle(day(hoy)) : bxSettle(day(ds[e0]));
     var v0 = live ? e0 - N + 2 : b0 + 1; // volumen: las ruedas cerradas del período
     var HV = !!Rg.h, LQ = window.PXQ || {}, lvE = function (t, fx) { var q = HV && LQ[t]; return q && q.v > 0 && q.c > 0 ? q.v * q.c / 100 * (fx ? fx[e0] || 0 : 1) : 0; }; // en vivo: lo operado hoy hasta ahora (monto = nominales × precio)
-    $o('resSub').textContent = HV ? 'Hoy en vivo: cierre del ' + fr(d0) + ' contra los precios y el volumen de ahora · se actualiza solo' : Rg.h0 ? 'Hoy no hay rueda abierta: muestra la última rueda cerrada (' + fr(d0) + ' → ' + fr(d1) + ')' : 'Del ' + fr(d0) + ' al ' + fr(d1) + (live ? ' (hoy, rueda terminada)' : typeof mktOpen === 'function' && mktOpen() ? ' · la rueda de hoy se suma cuando termine (17 hs); en curso, mirá Variación diaria' : '') + ' · ' + (N === 1 ? '1 rueda' : N + ' ruedas');
+    $o('resSub').textContent = HV ? 'Hoy en vivo: cierre del ' + fr(d0) + ' contra los precios y el volumen de ahora · se actualiza solo' : Rg.h0 ? 'Hoy no hay rueda abierta: muestra la última rueda cerrada (' + fr(d0) + ' → ' + fr(d1) + ')' : 'Del ' + fr(d0) + ' al ' + fr(d1) + (live ? (typeof mktOpen === 'function' && mktOpen() ? ' (hoy, con los precios de ahora)' : ' (hoy, rueda terminada)') : typeof mktOpen === 'function' && mktOpen() && ST.n === 'c' ? ' · para sumar la rueda de hoy (en curso), poné Hasta hoy' : '') + ' · ' + (N === 1 ? '1 rueda' : N + ' ruedas');
     // dólares por fecha
     var a = ser('AL30'), ad = ser('AL30D'), ac = ser('AL30C'), MEP = [], CCL = [];
     for (var q = 0; q <= L; q++) { var p = pxAt(a, q), pd = pxAt(ad, q), pcc = pxAt(ac, q); MEP[q] = p && pd ? p / pd : null; CCL[q] = p && pcc ? p / pcc : null; }
