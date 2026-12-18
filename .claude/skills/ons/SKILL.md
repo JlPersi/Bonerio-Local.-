@@ -32,5 +32,6 @@ Leer los `.txt` de cada serie y armar la ficha (una lista en un JSON):
 
 ## 3. Probar y entregar
 
-1. `python3 -m http.server` y abrir `index.html` con Playwright, pestaña `ons` (para saltear el login, servir `auth.js` vacío; Chart.js de cdnjs puede estar bloqueado: servirlo desde `npm i chart.js@4.4.1`). Sin errores en consola, en escritorio y a 390 px. La ON aparece en la tabla cuando el Action guarda su primer cierre.
-2. Commit, PR contra `main` y fusionar (Juan Luis lo autorizó). Avisar en el hilo cuáles se cargaron, cuáles quedan esperando ticker, y que recarguen con Ctrl+F5.
+1. `python3 -m http.server` y abrir `index.html` con Playwright, pestaña `ons` (para saltear el login, servir `auth.js` vacío; Chart.js de cdnjs puede estar bloqueado: servirlo desde `npm i chart.js@4.4.1`). Sin errores en consola, en escritorio y a 390 px. La ON solo aparece (tabla, screener y calendario de cobros) si tiene precio en `data/ons_cierre.json`. Al ponerle ticker a una ON (alta con ticker o `ticker`), sumar en el mismo PR su precio de data912 (`arg_corp`, especies O/D/C con `c` y `v` > 0) a `ons_cierre.json` como `[c, null, round(v*c/100), mismo, 1]`, sin cambiar `d`: si no, no se ve hasta el cierre de las 17. Juan Luis pidió mantener la sección siempre al día.
+3. En cada corrida, comparar los símbolos que terminan en O de data912 `arg_corp` contra los `o` de `data/ons.json` y avisar los que cotizan sin ficha (pedirle a Juan Luis el flujo si CNV no tiene la colocación).
+4. Commit, PR contra `main` y fusionar (Juan Luis lo autorizó). Avisar en el hilo cuáles se cargaron, cuáles quedan esperando ticker, y que recarguen con Ctrl+F5.
