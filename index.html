@@ -17640,6 +17640,7 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     // ganadores y perdedores: barras por familia
     var UP = '74,222,128', DN = '248,113,113';
     var famS = function (r) { return '<small>' + FAM[r.fam] + '</small>'; };
+    var duo = function (a, b) { return !a[1].length && b[1].length ? bars.apply(null, b) : !b[1].length && a[1].length ? bars.apply(null, a) : bars.apply(null, a) + bars.apply(null, b); }; // si una de las dos listas (suben o bajan) está vacía, no se muestra
     var bars = function (h, L, v, fmt, c, sub) {
       var mx = Math.max.apply(null, L.map(function (r) { return Math.abs(v(r)) || 0; }).concat([1e-12]));
       return '<div class="bl"><h5>' + h + (L.length > 10 ? ' <small style="font-weight:500;opacity:.7">(' + L.length + ')</small>' : '') + '</h5>' + (L.length ? (L.length > 10 ? '<div data-dlfull style="max-height:330px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px">' : '<div>') + L.map(function (r) { var x = v(r), cc = typeof c === 'function' ? c(r) : c, w = Math.max(3, Math.abs(x) / mx * 100);
@@ -17650,8 +17651,8 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     var upL = sR(pool).filter(function (r) { return r.ret > 1e-6; }), dnL = sR(pool).reverse().filter(function (r) { return r.ret < -1e-6; }); // todos los de la familia (con scroll si son muchos)
     var ttl = gf === 'all' ? 'Renta fija' : gf === 'acc' ? 'Panel líder' : gf === 'multi' ? (gk.length > 3 ? gk.length + ' familias' : gk.map(function (f) { return FAM[f]; }).join(' + ')) : FAM[gf];
     var sec = function (t, s2) { return '<div class="bsec"><b>' + t + '</b><span>' + s2 + '</span></div>'; };
-    var gl = sec('Precio', 'variación % del período · en bonos, retorno total (precio + cupones y amortizaciones cobrados)') + bars(ttl + ' · suben', upL, function (r) { return r.ret; }, function (x) { return pc(x); }, UP, sub2) + bars(ttl + ' · bajan', dnL, function (r) { return r.ret; }, function (x) { return pc(x); }, DN, sub2);
-    var glA = gf === 'all' ? bars('Panel líder · suben', aR.filter(function (r) { return r.ret > 1e-6; }).slice(0, 10), function (r) { return r.ret; }, function (x) { return pc(x); }, UP) + bars('Panel líder · bajan', aR.slice().reverse().filter(function (r) { return r.ret < -1e-6; }).slice(0, 10), function (r) { return r.ret; }, function (x) { return pc(x); }, DN) : '';
+    var gl = sec('Precio', 'variación % del período · en bonos, retorno total (precio + cupones y amortizaciones cobrados)') + duo([ttl + ' · suben', upL, function (r) { return r.ret; }, function (x) { return pc(x); }, UP, sub2], [ttl + ' · bajan', dnL, function (r) { return r.ret; }, function (x) { return pc(x); }, DN, sub2]);
+    var glA = gf === 'all' ? duo(['Panel líder · suben', aR.filter(function (r) { return r.ret > 1e-6; }).slice(0, 10), function (r) { return r.ret; }, function (x) { return pc(x); }, UP], ['Panel líder · bajan', aR.slice().reverse().filter(function (r) { return r.ret < -1e-6; }).slice(0, 10), function (r) { return r.ret; }, function (x) { return pc(x); }, DN]) : '';
     gl += glA;
     $o('resGL').innerHTML = gl;
     famPaint('resGF', 'gf');
