@@ -3787,6 +3787,12 @@ const PSOLD = {"INST":{"S16E6":{"k":"cap","f":"fija","iss":20320,"r":[[20469,119
     DEF = { pi: +document.getElementById('psPi').value / 100, tam: +document.getElementById('psTam').value / 100, dev: +document.getElementById('psDev').value / 100 };
   }
   var DEF = null; setDefaults();
+  function reDef() { // llegaron índices nuevos (la TAMAR, el CER o el A3500 de hoy): el escenario por defecto pasa a ser el de los datos nuevos; lo que cambiaste a mano queda
+    var o = DEF, K = { psPi: 'pi', psTam: 'tam', psDev: 'dev' }, v = function (id) { var e = document.getElementById(id); return e ? (parseFloat(e.value) || 0) / 100 : null; }, same = function (id) { var x = v(id); return x == null || Math.abs(x - o[K[id.replace(/\d$/, '')]]) < 1e-9; };
+    var keep = {}; Object.keys(K).forEach(function (id) { if (!same(id)) keep[id] = document.getElementById(id).value; });
+    setDefaults(); Object.keys(keep).forEach(function (id) { document.getElementById(id).value = keep[id]; });
+    [2, 3, 4, 5].forEach(function (n) { Object.keys(K).forEach(function (id) { var e = document.getElementById(id + n); if (e && same(id + n) && !keep[id]) e.value = document.getElementById(id).value; }); });
+  }
   function fillCard(n) { var set = function (id, v) { var e = document.getElementById(id + n); if (e) e.value = v; }; set('psPi', document.getElementById('psPi').value); set('psTam', document.getElementById('psTam').value); set('psDev', document.getElementById('psDev').value); set('psRem', '1'); }
   [2, 3, 4, 5].forEach(fillCard);
 
@@ -4573,7 +4579,7 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       var dss = Object.keys(LOGARS).sort(); if (dss.length) { var d = dss[dss.length - 1]; Object.keys(LOGARS[d]).forEach(function (k) { PRICE[k] = LOGARS[d][k]; }); }
     }).catch(function () {});
     var b = fetch('data/indices.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (o) {
-      extendIdx('CER', o.CER); extendIdx('TAMAR', o.TAMAR); extendIdx('FX', o.FX); if (o.BADLAR) extendIdx('BADLAR', o.BADLAR); cerFix();
+      extendIdx('CER', o.CER); extendIdx('TAMAR', o.TAMAR); extendIdx('FX', o.FX); if (o.BADLAR) extendIdx('BADLAR', o.BADLAR); cerFix(); reDef();
     }).catch(function () {});
     var c = b.then(function () { return fetch('data/dolar.json?v=' + Date.now(), { cache: 'no-store' }); }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (o) { // el A3500 del día, que dolar.json tiene apenas lo publica el BCRA
       var a = o && o.A3500, m = {}; if (a) Object.keys(a).sort().slice(-40).forEach(function (d) { m[d] = a[d]; }); extendIdx('FX', m);
