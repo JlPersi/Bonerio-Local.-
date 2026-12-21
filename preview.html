@@ -13544,6 +13544,12 @@ window.USTX = (function () {
   }
   function ciPx(sym) { var c = CIQ[sym]; if (!c || c.none) return null; if (c.c > 0) return c.c; if (c.bid > 0 && c.ask > 0) return (c.bid + c.ask) / 2; return null; }
   function tirSym(r) { return r.grp === 'usd' ? r.k + (typeof especie !== 'undefined' ? especie : 'D') : symFor(r.k, ''); }
+  function spRow(r) { // la misma fila con el precio de la especie elegida en la ficha (MEP o Cable), liquidando igual
+    var Q = qOf(), h = hist(symOf(), K), P = Q && Q.c > 0 ? Q.c : h.length ? h[h.length - 1][1] : null; if (!(P > 0) || r.tir == null) return null;
+    var Bk = typeof B !== 'undefined' && typeof bxFullFlows === 'function' ? B.filter(function (b) { return b.k === r.k; })[0] : null, ok = function (f) { var y0 = f && f.length ? tirAt(f, r.s, r.P) : null; return y0 != null && Math.abs(y0 - r.tir) < 0.0005; };
+    var fl = [r.fla, Bk ? bxFullFlows(Bk) : null, r.krFl || r.fl].filter(ok)[0]; if (!fl) return null; var y = tirAt(fl, r.s, P); if (y == null) return null;
+    var o = Object.assign({}, r), du = durAt(fl, r.s, y); o.P = o.krP = P; o.krFl = fl; o.tir = o.krY = y; o.tem = Math.pow(1 + y, 30 / 365) - 1; o.tna = o.tem * 365 / 30; o.md = du && du.md; o.mdS = null; o.conv = cvxAt(fl, r.s, y); return o;
+  }
   function ciRow(r) { // la misma fila con el precio de CI y liquidando hoy (incluye el pago de hoy: en CI todavía se cobra)
     var P = ciPx(tirSym(r)), Bk = r.grp === 'usd' && typeof B !== 'undefined' && typeof bxFullFlows === 'function' ? B.filter(function (b) { return b.k === r.k; })[0] : null, ok = function (f) { var y0 = f && f.length ? tirAt(f, r.s, r.P) : null; return y0 != null && Math.abs(y0 - r.tir) < 0.0005; }; // solo con flujos que reproducen la tasa de la ficha
     if (!(P > 0) || r.tir == null) return null; var fl = [r.fla, Bk ? bxFullFlows(Bk) : null, r.krFl || r.fl].filter(ok)[0]; if (!fl) return null;
@@ -13676,7 +13682,7 @@ window.USTX = (function () {
       root.innerHTML = '<div data-norf class="card bnEmpty"><h2>Buscá un bono</h2><p>Escribí el ticker en el buscador de arriba (o tocá «/» en el teclado) y se abre su ficha: precio, puntas, gráfico, rendimiento, curva, flujos y calculadora.</p><div class="pl">' + POP.filter(function (k) { return MAP[k]; }).map(function (k) { return '<button type="button" data-open="' + k + '">' + k + '</button>'; }).join('') + '</div></div>';
       return;
     }
-    var r = MAP[K]; CIR = null; if (CIM) { var rc = ciRow(r); if (rc) r = rc; else ciGet(tirSym(r), render); }
+    var r = MAP[K]; CIR = null; if (CIM) { var rc = ciRow(r); if (rc) r = rc; else ciGet(tirSym(r), render); } else if (r.grp === 'usd' && SP && typeof especie !== 'undefined' && SP !== especie) { var rs = spRow(r); if (rs) r = rs; } // MEP o Cable distinto del de la tabla: la TIR con el precio de esa especie
     var T = tech(r), usd = r.grp === 'usd', u = usd || r.usdOn ? 'US$ ' : '$ ', md = r.md, flB = r.krFl || r.fl, yB = r.krY != null ? r.krY : r.tir, du = durAt(flB, r.s, yB), cvx = r.conv != null ? r.conv : cvxAt(flB, r.s, yB); // Macaulay y convexidad con los flujos de la base de la TIR (en los CER, reales)
     root.setAttribute('data-f', r.grp);
     if (r.ciPay && T.vt != null) { T = Object.assign({}, T); T.vt += r.ciPay[1]; T.par = r.P / T.vt; } // en CI el pago de hoy todavía es del que compra: valor técnico con ese pago
@@ -13959,7 +13965,7 @@ window.USTX = (function () {
     if (b.hasAttribute('data-bb') && window.BLBND) { window.BLBND.toggle(b.getAttribute('data-bb'), root); drawChart(); return; }
     if (b.hasAttribute('data-dlsp')) { DLSP = b.getAttribute('data-dlsp') === '1'; try { localStorage.setItem('bnDLSP', DLSP ? '1' : '0'); } catch (x) { } render(); return; }
     if (b.hasAttribute('data-ci')) { CIM = b.getAttribute('data-ci') === '1'; try { localStorage.setItem('bnCI', CIM ? '1' : '0'); } catch (x) { } render(); return; }
-    if (b.hasAttribute('data-sp')) { SP = b.getAttribute('data-sp'); [].forEach.call(root.querySelectorAll('[data-sp]'), function (x) { x.classList.toggle('on', x === b); }); var qs = document.getElementById('bnPuS'); if (qs) qs.textContent = symOf() + ' · en vivo'; drawLive(); drawChart(); return; }
+    if (b.hasAttribute('data-sp')) { SP = b.getAttribute('data-sp'); [].forEach.call(root.querySelectorAll('[data-sp]'), function (x) { x.classList.toggle('on', x === b); }); var qs = document.getElementById('bnPuS'); if (qs) qs.textContent = symOf() + ' · en vivo'; render(); return; }
     if (b.hasAttribute('data-r')) { RNG = b.getAttribute('data-r'); saveSt(); [].forEach.call(root.querySelectorAll('[data-r]'), function (x) { x.classList.toggle('on', x === b); }); [].forEach.call(root.querySelectorAll('[data-q]'), function (x) { x.disabled = RNG === 'in'; }); drawChart(); return; }
     if (b.hasAttribute('data-q')) { FRQ = b.getAttribute('data-q'); saveSt(); [].forEach.call(root.querySelectorAll('[data-q]'), function (x) { x.classList.toggle('on', x === b); }); drawChart(); return; }
   });
