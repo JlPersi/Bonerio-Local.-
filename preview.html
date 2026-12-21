@@ -7451,6 +7451,7 @@ window.MXNOTA = { '2026-11-06': 'Feriado bancario: hubo negociación pero no liq
   function shortest2(o) { var r = {}; keys(o).forEach(function (d) { var x = (o[d] || []).filter(function (q) { return q[1] && dn(q[1]) - dn(d) >= 10; })[0]; if (x) r[d] = x[2]; }); return r; } // futuro de caución más cercano (10 días o más)
   function getS() { if (!SS && TJ) SS = build(); return SS; }
   window.FUTQ = { /* Variación diaria, grupo «Futuros de dólar»: la curva de tasas implícitas de hoy contra la de N ruedas atrás, contrato por contrato */
+    spot: function (cb) { /* el spot mayorista de la rueda (el de los futuros); sin datos todavía: los pide y avisa con cb */ if (!TJ) { if (!err) load(function () { SS = null; if (cb) cb(); }); return null; } var S = getS(), c = S.futV && S.futV.length ? S.futV : S.fut; return c && c[0] && c[0].sp > 0 ? c[0].sp : null; },
     vard: function (el, n, cb) {
       if (!TJ) { if (!err) load(function () { SS = null; cb(); }); el.innerHTML = '<p class="qs" style="padding:24px 0">' + (err ? 'No se pudieron leer los futuros.' : 'Cargando los futuros de dólar…') + '</p>'; return { info: err ? '' : 'Cargando los futuros de dólar…', chips: '' }; }
       var S = getS(), live = !!(S.futV && S.futV.length), cur = live ? S.futV : S.fut, cD = live ? S.vd : S.df, fd = keys(TJ.fut).filter(function (d) { return d < cD; }), pD = fd[Math.max(0, fd.length - Math.max(1, n || 1))];
@@ -13523,6 +13524,7 @@ window.USTX = (function () {
   /* liquidación de la ficha: 24 hs (lo de siempre, data912) o contado inmediato (CI: precio y puntas de Primary, TIR liquidando hoy).
      Sirve cuando un bono corta cupón: en CI todavía cotiza con el cupón y en 24 hs ya sin él */
   var CIM = false; try { CIM = localStorage.getItem('bnCI') === '1'; } catch (e) { }
+  var DLSP = false; try { DLSP = localStorage.getItem('bnDLSP') === '1'; } catch (e) { } // dollar linked: la TIR con el A3500 publicado (no) o con el spot mayorista de la rueda (sí)
   var CIQ = {}, CIA = {}, CIR = null;
   function ciGet(sym, cb) {
     var c = CIQ[sym]; if ((c && Date.now() - c.t0 < 15000) || CIA[sym]) return; CIA[sym] = 1;
@@ -13679,7 +13681,8 @@ window.USTX = (function () {
         '<div class="bnK">' +
           ((function () { var fx0 = /A3500/.test(r.tl || '') && r.d <= 30 && r.krFl && r.krFl.length === 1 ? r.krFl[0][1] / 100 : null; if (!(fx0 > 0) || !(r.P > 0)) return ''; var be = r.P / 100; // dollar linked a menos de un mes: la TIR anualiza un plazo chico y no dice nada; lo que importa es el oficial que descuenta el precio
             return '<div title="Pago al vencimiento: 100 VN × A3500 del fixing. Con un oficial arriba de este valor, ganás en pesos; abajo, perdés (sin contar lo que rinden los pesos mientras tanto)."><small>A3500 implícito</small><b>' + fm(be, 2) + '</b><span>hoy ' + fm(fx0, 2) + ' · descuenta ' + (be >= fx0 ? '+' : '') + pc(be / fx0 - 1) + '</span></div>' +
-              '<div title="TIR anualizada suponiendo que el A3500 no se mueve hasta el fixing. A pocos días del vencimiento cualquier diferencia chica de precio se vuelve una tasa enorme."><small>' + esc(tlS) + '</small><b>' + pc(r.tir) + '</b><span>con el A3500 de hoy, a ' + fm(r.d, 0) + ' días</span></div>'; })() ||
+              (function () { var sp = DLSP && window.FUTQ && window.FUTQ.spot ? window.FUTQ.spot(render) : null, ts = sp > 0 && r.d > 0 ? Math.pow(sp / be, 365 / r.d) - 1 : null, on = DLSP && ts != null; // la TIR con el A3500 publicado o con el spot mayorista de la rueda (el que usan los gráficos contra Lecap + futuro)
+                return '<div title="TIR anualizada suponiendo que el dólar elegido no se mueve hasta el fixing. A pocos días del vencimiento cualquier diferencia chica de precio o de dólar se vuelve una tasa enorme."><small style="display:flex;justify-content:space-between;align-items:center;gap:6px">' + esc(tlS) + '<span class="seg" data-html2canvas-ignore="true" style="font-size:10px">' + [['0', 'A3500'], ['1', 'Spot']].map(function (x) { return '<button type="button" data-dlsp="' + x[0] + '" class="' + ((DLSP ? '1' : '0') === x[0] ? 'on' : '') + '" style="padding:1px 6px">' + x[1] + '</button>'; }).join('') + '</span></small><b>' + pc(on ? ts : r.tir) + '</b><span>' + (on ? 'con el spot de la rueda ' + fm(sp, 2) : DLSP ? 'cargando el spot… con el A3500 de hoy' : 'con el A3500 de hoy') + ', a ' + fm(r.d, 0) + ' días</span></div>'; })(); })() ||
           ('<div><small>' + esc(tlS) + '</small><b>' + pc(r.tir) + '</b><span>' + (r.tem != null ? 'TEM ' + pc(r.tem) : '&nbsp;') + '</span></div>' +
           '<div><small>TNA</small><b>' + pc(r.tna) + '</b><span>' + (usd ? 'capitalizable cada 30 días' : 'la que usa el mercado') + '</span></div>')) +
           '<div><small>' + (r.mdS != null ? 'Duración efectiva' : 'Duración modificada') + '</small><b>' + fm(md, 2) + '</b><span>' + (du ? 'Macaulay ' + fm(du.mac, 2) + ' años' : '&nbsp;') + '</span></div>' +
@@ -13948,6 +13951,7 @@ window.USTX = (function () {
     var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
     if (b.hasAttribute('data-open')) { open(b.getAttribute('data-open')); return; }
     if (b.hasAttribute('data-bb') && window.BLBND) { window.BLBND.toggle(b.getAttribute('data-bb'), root); drawChart(); return; }
+    if (b.hasAttribute('data-dlsp')) { DLSP = b.getAttribute('data-dlsp') === '1'; try { localStorage.setItem('bnDLSP', DLSP ? '1' : '0'); } catch (x) { } render(); return; }
     if (b.hasAttribute('data-ci')) { CIM = b.getAttribute('data-ci') === '1'; try { localStorage.setItem('bnCI', CIM ? '1' : '0'); } catch (x) { } render(); return; }
     if (b.hasAttribute('data-sp')) { SP = b.getAttribute('data-sp'); [].forEach.call(root.querySelectorAll('[data-sp]'), function (x) { x.classList.toggle('on', x === b); }); var qs = document.getElementById('bnPuS'); if (qs) qs.textContent = symOf() + ' · en vivo'; drawLive(); drawChart(); return; }
     if (b.hasAttribute('data-r')) { RNG = b.getAttribute('data-r'); saveSt(); [].forEach.call(root.querySelectorAll('[data-r]'), function (x) { x.classList.toggle('on', x === b); }); [].forEach.call(root.querySelectorAll('[data-q]'), function (x) { x.disabled = RNG === 'in'; }); drawChart(); return; }
