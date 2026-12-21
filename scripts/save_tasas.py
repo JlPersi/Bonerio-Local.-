@@ -121,6 +121,25 @@ def desde(key, d0=DESDE):  # toda la historia si falta el principio o el formato
 
 
 # --- caución de A3, en pesos y en dólares ---
+def liq_cau(f, liq, plazo=None):  # A3 manda la liquidación vacía o como 0001-01-01: el plazo que informa o, si no, el día hábil siguiente
+    f0 = dt.date.fromisoformat(f)
+    if liq and liq > f:
+        return liq, (dt.date.fromisoformat(liq) - f0).days
+    d = f0 + dt.timedelta(days=int(plazo or 0))
+    if d <= f0:
+        d = f0 + dt.timedelta(days=1)
+        while d.weekday() >= 5 or (d.month, d.day) in NOHAB:
+            d += dt.timedelta(days=1)
+    return d.isoformat(), (d - f0).days
+
+
+for key in ("cau", "cauD"):  # arregla las filas viejas con la liquidación mal cargada
+    for f, rows in db.get(key, {}).items():
+        for r in rows:
+            if not (r[5] and r[5] > f):
+                r[5], r[0] = liq_cau(f, r[5])
+        rows.sort()
+
 try:
     n = 0
     for a, b in chunks(min(desde("cau", DESDE_CAU), desde("cauD", DESDE_CAU)), today, 20):
@@ -130,8 +149,7 @@ try:
             for r in day.get("details") or []:
                 if r.get("moneda") not in rows or not num(r.get("tasaPP")) or not r["tasaPP"] > 0:
                     continue
-                liq = (r.get("fechaLiquidacion") or "")[:10]
-                dias = (dt.date.fromisoformat(liq) - dt.date.fromisoformat(f)).days if liq else int(r.get("plazo") or 0)
+                liq, dias = liq_cau(f, (r.get("fechaLiquidacion") or "")[:10], r.get("plazo"))
                 rows[r["moneda"]].append([dias, round(r["tasaPP"], 4), num(r.get("minimo")), num(r.get("maximo")), round(r.get("montoConcertado") or 0), liq])
             for m, key in (("$", "cau"), ("D", "cauD")):
                 if f and rows[m]:
