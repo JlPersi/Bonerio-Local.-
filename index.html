@@ -14049,12 +14049,15 @@ window.USTX = (function () {
     });
     return out.sort(function (a, b) { return a.t - b.t || (a.k < b.k ? -1 : 1); });
   }
+  var pgOf = function (f) { if (!f.usd) return null; if (f.r.grp === 'on' || f.r.grp === 'pv') { var x = window.BLLAM && window.BLLAM(f.k); return x && x.p || null; } if (f.r.grp === 'usd') return /^GD/.test(f.k) ? 'cable' : /^A[LE]/.test(f.k) ? 'mep' : null; return null; }; // dónde se cobra: cable (exterior), mep (Argentina) o ars; las ONs, de data/ons_pago.json o de la ley
+  var PGN = { cable: 'Cable', mep: 'MEP', ars: 'Pesos (TC aplicable)' };
+  document.addEventListener('bllam', function () { if (cRoot && cRoot.classList.contains('active')) renderCal(); });
   function renderCal() {
     if (!cRoot || !cRoot.classList.contains('active')) return;
     var vn = pfVN(), hasPf = Object.keys(vn).length > 0;
     if (!CST.src || (CST.src === 'pf' && !hasPf)) CST.src = hasPf ? 'pf' : FAVS.length ? 'fav' : 'all';
     var td = bxToday(), dt = new Date(td * 864e5), ym = CST.m || (dt.getUTCFullYear() * 12 + dt.getUTCMonth()), Y = Math.floor(ym / 12), Mo = ym % 12;
-    var d0 = Date.UTC(Y, Mo, 1) / 864e5, d1 = Date.UTC(Y, Mo + 1, 1) / 864e5, F = calFlows(CST.src), pf = CST.src === 'pf';
+    var d0 = Date.UTC(Y, Mo, 1) / 864e5, d1 = Date.UTC(Y, Mo + 1, 1) / 864e5, F = calFlows(CST.src).filter(function (f) { return (CST.ty !== 'am' || f.ty !== 'cp') && (!CST.pg || pgOf(f) === CST.pg); }), pf = CST.src === 'pf';
     var inM = F.filter(function (f) { return f.t >= d0 && f.t < d1; }), byD = {}; inM.forEach(function (f) { (byD[f.t] = byD[f.t] || []).push(f); });
     var tyO = { vto: 0, am: 1, cp: 2 }; Object.keys(byD).forEach(function (d) { byD[d].sort(function (a, b) { return tyO[a.ty] - tyO[b.ty]; }); }); // en cada día, primero los que vencen
     var amt = function (f) { return pf ? f.total * f.vn / 100 : f.total; }, cur = function (f) { return f.usd ? 'US$ ' : '$ '; };
@@ -14069,9 +14072,9 @@ window.USTX = (function () {
     var head = '<div data-norf class="card fvTop"><div><h2>Calendario de cobros</h2><p>Cupones y amortizaciones de cada bono, en el día hábil en que se cobran. ' +
       (pf ? 'Con los nominales que cargaste en Portfolio, en la moneda de cada bono.' : 'Montos por cada 100 de valor nominal, en la moneda de cada bono.') +
       ' Los de tasa variable, CER y dólar linked son estimados con el último índice. Tocá un ticker para abrir su ficha.</p></div>' +
-      '<div class="calCt">' + seg('src', srcs.filter(function (s) { return s[0] !== 'pf' || hasPf; }), srcV) + seg('fam', CFAM, CST.fam) + '</div></div>';
+      '<div class="calCt">' + seg('src', srcs.filter(function (s) { return s[0] !== 'pf' || hasPf; }), srcV) + seg('fam', CFAM, CST.fam) + seg('ty', [['all', 'Cupones y amortizaciones'], ['am', 'Solo amortizaciones']], CST.ty === 'am' ? 'am' : 'all') + seg('pg', [['', 'Cualquier lugar de pago'], ['cable', 'Cobro en cable'], ['mep', 'Cobro en MEP']], CST.pg || '') + '</div></div>';
     if (!F.length) {
-      cRoot.innerHTML = head + '<div data-norf class="card fvEmpty"><h3>' + (CST.src === 'fav' ? 'Tus favoritos no tienen cobros pendientes' : 'No hay cobros para mostrar') + '</h3><p>' + (CST.src === 'fav' ? 'Marcá bonos con la estrella del buscador o pasá a «Todos los bonos».' : 'Probá con otra familia.') + '</p></div>';
+      cRoot.innerHTML = head + '<div data-norf class="card fvEmpty"><h3>' + (CST.src === 'fav' ? 'Tus favoritos no tienen cobros pendientes' : 'No hay cobros para mostrar') + '</h3><p>' + (CST.src === 'fav' ? 'Marcá bonos con la estrella del buscador o pasá a «Todos los bonos».' : CST.pg || CST.ty === 'am' ? 'Probá sacando el filtro de amortizaciones o de lugar de pago.' : 'Probá con otra familia.') + '</p></div>';
       return;
     }
     var chip = function (t, v, s) { return '<div class="calCh"><small>' + t + '</small><b>' + v + '</b><span>' + s + '</span></div>'; };
@@ -14093,10 +14096,10 @@ window.USTX = (function () {
     var grid = '<div data-norf class="card calC" id="calCM"><div class="fvH"><div class="fvT"><button type="button" class="calNv" data-cal-mv="-1" aria-label="Mes anterior">‹</button><b>' + MESES[Mo] + ' ' + Y + '</b><button type="button" class="calNv" data-cal-mv="1" aria-label="Mes siguiente">›</button>' +
       (CST.m ? '<button type="button" class="fvAdd calHoy" data-cal-mv="0">Hoy</button>' : '') + '</div><div class="calLg"><span><i></i>Cupón</span><span class="calAm"><i></i>Cupón y amortización parcial</span><span class="calVto"><i></i>Vencimiento (último pago)</span></div></div><div class="calW">' + DOW.map(function (d) { return '<div class="calDw">' + d + '</div>'; }).join('') + cells + '</div></div>';
     var up = F.filter(function (f) { return f.t >= td && f.t < td + 90; });
-    var tb = '<div data-norf class="card calC"><div class="fvH"><div class="fvT"><i style="--fc:var(--tx)"></i><b>Próximos 90 días</b><span>' + up.length + '</span></div></div><div class="fvW"><table class="fvTb calTb"><thead><tr><th>Fecha</th><th>Ticker</th><th>Familia</th><th>Tipo</th><th>Renta</th><th>Amortización</th><th>Total c/100 VN</th>' + (pf ? '<th>VN</th><th>Cobrás</th>' : '<th title="Lo que paga el emisor ese día: el flujo cada 100 VN por el VN en circulación (Tesoro: sección Deuda; ONs y provinciales: ficha técnica de BYMA)">Paga el emisor</th>') + '</tr></thead><tbody>' +
+    var tb = '<div data-norf class="card calC"><div class="fvH"><div class="fvT"><i style="--fc:var(--tx)"></i><b>Próximos 90 días</b><span>' + up.length + '</span></div></div><div class="fvW"><table class="fvTb calTb"><thead><tr><th>Fecha</th><th>Ticker</th><th>Familia</th><th>Tipo</th><th>Renta</th><th>Amortización</th><th>Total c/100 VN</th><th title="Dónde se cobra: cable (dólares en el exterior) o MEP (dólares en Argentina). ONs: aviso de suscripción o de pago en la CNV; si no está cargada y es ley extranjera, se estima cable">Se cobra en</th>' + (pf ? '<th>VN</th><th>Cobrás</th>' : '<th title="Lo que paga el emisor ese día: el flujo cada 100 VN por el VN en circulación (Tesoro: sección Deuda; ONs y provinciales: ficha técnica de BYMA)">Paga el emisor</th>') + '</tr></thead><tbody>' +
       (up.length ? up.map(function (f) {
-        return '<tr data-cal-go="' + f.k + '"><td>' + dmy(f.t) + ' <small>' + DOW[(f.t + 3) % 7] + '</small></td><td><b>' + f.k + '</b></td><td>' + esc(FAM[f.r.grp] ? FAM[f.r.grp][0] : f.r.grp) + '</td><td>' + (f.ty === 'vto' ? '<b class="calTy calVto">Vencimiento</b>' : f.ty === 'am' ? '<b class="calTy calAm">Cupón y amortización</b>' : 'Cupón') + '</td><td>' + fm(f.renta, 4) + '</td><td>' + fm(f.amort, 4) + '</td><td>' + cur(f) + fm(f.total, 4) + '</td>' + (pf ? '<td>' + fm(f.vn, 0) + '</td><td><b>' + cur(f) + fm(amt(f), 2) + '</b></td>' : '<td>' + (em(f) != null ? '<b>' + mm(em(f), cur(f)) + '</b>' : '—') + '</td>') + '</tr>';
-      }).join('') : '<tr><td colspan="9">Sin cobros en los próximos 90 días.</td></tr>') + '</tbody></table></div></div>';
+        return '<tr data-cal-go="' + f.k + '"><td>' + dmy(f.t) + ' <small>' + DOW[(f.t + 3) % 7] + '</small></td><td><b>' + f.k + '</b></td><td>' + esc(FAM[f.r.grp] ? FAM[f.r.grp][0] : f.r.grp) + '</td><td>' + (f.ty === 'vto' ? '<b class="calTy calVto">Vencimiento</b>' : f.ty === 'am' ? '<b class="calTy calAm">Cupón y amortización</b>' : 'Cupón') + '</td><td>' + fm(f.renta, 4) + '</td><td>' + fm(f.amort, 4) + '</td><td>' + cur(f) + fm(f.total, 4) + '</td><td>' + (f.usd ? (PGN[pgOf(f)] || '—') : 'Pesos') + '</td>' + (pf ? '<td>' + fm(f.vn, 0) + '</td><td><b>' + cur(f) + fm(amt(f), 2) + '</b></td>' : '<td>' + (em(f) != null ? '<b>' + mm(em(f), cur(f)) + '</b>' : '—') + '</td>') + '</tr>';
+      }).join('') : '<tr><td colspan="10">Sin cobros en los próximos 90 días.</td></tr>') + '</tbody></table></div></div>';
     var pt = ''; if (pf) { var byK = {}; F.forEach(function (f) { if (f.t < td) return; var o = byK[f.k] = byK[f.k] || { f: f, n: 0, y: 0, all: 0 }; o.n++; o.all += amt(f); if (f.t < td + 365) o.y += amt(f); }); // por título: lo que cobrás de cada bono del portfolio
       var PK = Object.keys(byK).sort(function (x, y) { return byK[x].f.t - byK[y].f.t; });
       pt = '<div data-norf class="card calC"><div class="fvH"><div class="fvT"><i style="--fc:var(--tx)"></i><b>Por título</b><span>' + PK.length + '</span></div></div><div class="fvW"><table class="fvTb calTb"><thead><tr><th>Ticker</th><th>Familia</th><th>VN</th><th>Próximo cobro</th><th>Monto</th><th>Próximos 12 meses</th><th>Pagos que faltan</th><th>Total hasta el vencimiento</th></tr></thead><tbody>' +
@@ -14114,14 +14117,16 @@ window.USTX = (function () {
           scales: { x: { stacked: true, grid: { display: false }, ticks: { color: mu } }, y: { stacked: true, beginAtZero: true, grid: { color: bd }, ticks: { color: mu, callback: function (v) { return fm(v, 0); } }, title: { display: true, text: k === 'u' ? 'US$ millones' : '$ miles de millones', color: mu } } } } }); }
   }
   if (cRoot) cRoot.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-cal-src],[data-cal-fam],[data-cal-mv],[data-cal-go],[data-cal-day],[data-cal-mc]'); if (!b) return;
-    if (b.hasAttribute('data-cal-mc')) { CST.mc = b.getAttribute('data-cal-mc'); try { localStorage.setItem('calSt1', JSON.stringify({ src: CST.src, fam: CST.fam, pfn: CST.pfn || '', mc: CST.mc })); } catch (x) { } renderCal(); return; }
+    var b = e.target.closest('[data-cal-src],[data-cal-fam],[data-cal-mv],[data-cal-go],[data-cal-day],[data-cal-mc],[data-cal-ty],[data-cal-pg]'); if (!b) return;
+    if (b.hasAttribute('data-cal-ty')) CST.ty = b.getAttribute('data-cal-ty');
+    if (b.hasAttribute('data-cal-pg')) CST.pg = b.getAttribute('data-cal-pg');
+    if (b.hasAttribute('data-cal-mc')) { CST.mc = b.getAttribute('data-cal-mc'); try { localStorage.setItem('calSt1', JSON.stringify({ src: CST.src, fam: CST.fam, pfn: CST.pfn || '', mc: CST.mc, ty: CST.ty || 'all', pg: CST.pg || '' })); } catch (x) { } renderCal(); return; }
     if (b.hasAttribute('data-cal-day')) { var dd = +b.getAttribute('data-cal-day'); CST.day = CST.day === dd ? null : dd; renderCal(); return; }
     if (b.hasAttribute('data-cal-go')) { open(b.getAttribute('data-cal-go'), ''); return; }
     if (b.hasAttribute('data-cal-src')) { var sv = b.getAttribute('data-cal-src'); CST.src = sv.indexOf('pf|') ? sv : 'pf'; CST.pfn = sv.indexOf('pf|') ? '' : sv.slice(3); }
     if (b.hasAttribute('data-cal-fam')) CST.fam = b.getAttribute('data-cal-fam');
     if (b.hasAttribute('data-cal-mv')) { var mv = +b.getAttribute('data-cal-mv'), d = new Date(bxToday() * 864e5), now = d.getUTCFullYear() * 12 + d.getUTCMonth(); CST.m = mv ? (CST.m || now) + mv : null; if (CST.m === now) CST.m = null; }
-    try { localStorage.setItem('calSt1', JSON.stringify({ src: CST.src, fam: CST.fam, pfn: CST.pfn || '', mc: CST.mc || 'u' })); } catch (e2) { }
+    try { localStorage.setItem('calSt1', JSON.stringify({ src: CST.src, fam: CST.fam, pfn: CST.pfn || '', mc: CST.mc || 'u', ty: CST.ty || 'all', pg: CST.pg || '' })); } catch (e2) { }
     renderCal();
   });
   setInterval(function () { if (cRoot && cRoot.classList.contains('active')) renderCal(); }, 60000);
@@ -14154,11 +14159,15 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
     if (is === 'AR') return ['Argentina', 'Emisión local (ISIN argentino)'];
     if (is === 'US' || is === 'XS') return ['Extranjera', 'Emisión internacional (ISIN ' + v[6] + '); en general, ley de Nueva York. Confirmalo en el prospecto'];
     return null; };
-  return function (k) {
-    if (!T) { if (!ask) { ask = 1; fetch('data/ons_vn.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { T = (j && j.t) || {}; document.dispatchEvent(new Event('bllam')); }).catch(function () { T = {}; }); } return null; }
-    var v = T[k]; if (!v || v.length < 7) return null; var L = ley(v);
-    return { m: v[3] > 0 ? v[3] : null, mu: v[8] > 0 ? v[8] : null, l: L ? L[0] : null, lt: L ? L[1] : '' };
+  var PG = null; // moneda de pago de cada ON en dólares (data/ons_pago.json, de los avisos de la CNV): cable, mep o ars (pesos al tipo de cambio aplicable)
+  var PGL = { cable: 'Cable (dólares en el exterior)', mep: 'MEP (dólares en Argentina)', ars: 'Pesos al tipo de cambio aplicable' };
+  var pago = function (k, L) { var q = PG && PG[k]; if (q) return [q[0], PGL[q[0]], q[1]]; if (L && L[0] !== 'Argentina') return ['cable', PGL.cable + ', estimado', 'Ley extranjera: en general paga en el exterior. Confirmalo en el aviso de pago']; return null; };
+  var f = function (k) {
+    if (!T) { if (!ask) { ask = 1; fetch('data/ons_pago.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { PG = (j && j.t) || {}; document.dispatchEvent(new Event('bllam')); }).catch(function () { PG = {}; }); fetch('data/ons_vn.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { T = (j && j.t) || {}; document.dispatchEvent(new Event('bllam')); }).catch(function () { T = {}; }); } return null; }
+    var v = T[k], L = v && v.length >= 7 ? ley(v) : null, P = pago(k, L); if (!v || v.length < 7) return P ? { m: null, mu: null, l: null, lt: '', p: P[0], pl: P[1], pt: P[2] } : null;
+    return { m: v[3] > 0 ? v[3] : null, mu: v[8] > 0 ? v[8] : null, l: L ? L[0] : null, lt: L ? L[1] : '', p: P ? P[0] : null, pl: P ? P[1] : '', pt: P ? P[2] : '' };
   };
+  return f;
 })();
 /* =====================================================================
    Obligaciones negociables: tabla, curva, spread contra el soberano, liquidez y ficha de cada ON.
@@ -14548,7 +14557,7 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
       (usd ? kv('TIR compra / venta', e.tirB != null ? nf(e.tirB * 100, 2) + '% / ' + nf(e.tirA * 100, 2) + '%' : '—', e.ba != null ? 'puntas: ' + nf(e.ba, 0) + ' pb' : 'sin puntas') + kv('Spread soberano', e.spr == null ? '—' : sg(e.spr, 0) + ' pb', 'contra los Globales') : '') +
       kv('Duración modificada', nf(e.md, 2) + ' años', e.md != null ? nf(e.md * 365, 0) + ' días' : '') + kv('Duración Macaulay', e.mac != null ? nf(e.mac / 365, 2) + ' años' : '—') +
       (usd ? kv('Convexidad', ok ? nf(e.cvx, 2) : '—') + kv('DV01', ok ? 'US$ ' + nf(e.dv01, 4) : '—', 'por 100 VN y 1 pb') + kv('Paridad', e.par ? nf(e.par * 100, 1) + '%' : '—') + kv('Valor técnico', nf(e.vt, 2), 'residual ' + nf(e.res, 1) + ' + interés corrido ' + nf(e.ai, 3)) : '') +
-      kv('Vida promedio', e.wal != null ? nf(e.wal, 2) + ' años' : '—', 'plazo promedio de la amortización') + (function () { var x = window.BLLAM(e.k); return x ? (x.m ? kv('Lámina mínima', nf(x.m, 0) + ' VN', x.mu ? 'y después múltiplos de ' + nf(x.mu, 0) + ' VN' : 'para comprar o vender') : '') + (x.l ? kv('Legislación', x.l === 'NY' ? 'Nueva York' : x.l, esc(x.lt)) : '') : ''; })() + kv('Liquidez', lqTag(e.lq), (e.n20 != null ? e.n20 + ' de 20 ruedas' : '') + (e.v20 ? ' · prom. ' + nf(e.v20 / 1e3, 0) + ' k' : '')) + '</div>';
+      kv('Vida promedio', e.wal != null ? nf(e.wal, 2) + ' años' : '—', 'plazo promedio de la amortización') + (function () { var x = window.BLLAM(e.k); return x ? (x.m ? kv('Lámina mínima', nf(x.m, 0) + ' VN', x.mu ? 'y después múltiplos de ' + nf(x.mu, 0) + ' VN' : 'para comprar o vender') : '') + (x.l ? kv('Legislación', x.l === 'NY' ? 'Nueva York' : x.l, esc(x.lt)) : '') + (e.t === 'usd' ? kv('Moneda de pago', x.pl || 'Sin dato', x.pt ? esc(x.pt) : 'no está cargada: confirmalo en el aviso de pago') : '') : ''; })() + kv('Liquidez', lqTag(e.lq), (e.n20 != null ? e.n20 + ' de 20 ruedas' : '') + (e.v20 ? ' · prom. ' + nf(e.v20 / 1e3, 0) + ' k' : '')) + '</div>';
     // sensibilidad: precio exacto con la TIR movida, contra la aproximación por duración y convexidad
     if (ok) {
       var sh = [-200, -100, -50, -25, 25, 50, 100, 200];
@@ -15121,7 +15130,7 @@ window.BLLAM = (function () { // lámina mínima y legislación de cada ON y pro
       (usd ? kv('TIR compra / venta', e.tirB != null ? nf(e.tirB * 100, 2) + '% / ' + nf(e.tirA * 100, 2) + '%' : '—', e.ba != null ? 'puntas: ' + nf(e.ba, 0) + ' pb' : 'sin puntas') + kv('Spread soberano', e.spr == null ? '—' : sg(e.spr, 0) + ' pb', 'contra los Globales') : '') +
       kv('Duración modificada', nf(e.md, 2) + ' años', e.md != null ? nf(e.md * 365, 0) + ' días' : '') + kv('Duración Macaulay', e.mac != null ? nf(e.mac / 365, 2) + ' años' : '—') +
       (usd ? kv('Convexidad', ok ? nf(e.cvx, 2) : '—') + kv('DV01', ok ? 'US$ ' + nf(e.dv01, 4) : '—', 'por 100 VN y 1 pb') + kv('Paridad', e.par ? nf(e.par * 100, 1) + '%' : '—') + kv('Valor técnico', nf(e.vt, 2), 'residual ' + nf(e.res, 1) + ' + interés corrido ' + nf(e.ai, 3)) : '') +
-      kv('Vida promedio', e.wal != null ? nf(e.wal, 2) + ' años' : '—', 'plazo promedio de la amortización') + (function () { var x = window.BLLAM(e.k); return x ? (x.m ? kv('Lámina mínima', nf(x.m, 0) + ' VN', x.mu ? 'y después múltiplos de ' + nf(x.mu, 0) + ' VN' : 'para comprar o vender') : '') + (x.l ? kv('Legislación', x.l === 'NY' ? 'Nueva York' : x.l, esc(x.lt)) : '') : ''; })() + kv('Liquidez', lqTag(e.lq), (e.n20 != null ? e.n20 + ' de 20 ruedas' : '') + (e.v20 ? ' · prom. ' + nf(e.v20 / 1e3, 0) + ' k' : '')) + '</div>';
+      kv('Vida promedio', e.wal != null ? nf(e.wal, 2) + ' años' : '—', 'plazo promedio de la amortización') + (function () { var x = window.BLLAM(e.k); return x ? (x.m ? kv('Lámina mínima', nf(x.m, 0) + ' VN', x.mu ? 'y después múltiplos de ' + nf(x.mu, 0) + ' VN' : 'para comprar o vender') : '') + (x.l ? kv('Legislación', x.l === 'NY' ? 'Nueva York' : x.l, esc(x.lt)) : '') + (e.t === 'usd' ? kv('Moneda de pago', x.pl || 'Sin dato', x.pt ? esc(x.pt) : 'no está cargada: confirmalo en el aviso de pago') : '') : ''; })() + kv('Liquidez', lqTag(e.lq), (e.n20 != null ? e.n20 + ' de 20 ruedas' : '') + (e.v20 ? ' · prom. ' + nf(e.v20 / 1e3, 0) + ' k' : '')) + '</div>';
     // sensibilidad: precio exacto con la TIR movida, contra la aproximación por duración y convexidad
     if (ok) {
       var sh = [-200, -100, -50, -25, 25, 50, 100, 200];
