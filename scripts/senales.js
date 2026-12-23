@@ -1,29 +1,32 @@
-// Lee las señales de las tarjetas «Oportunidades que detecta la página» y «Volumen inusual» del Inicio, con la misma cuenta que ve el usuario.
-// Abre la página servida desde la copia del repo (los data/ de la última foto y los precios en vivo de data912) en Chrome sin pantalla.
-// Uso: node scripts/senales.js http://localhost:8765/index.html > /tmp/senales.json   (lo llama scripts/alertas.py)
-// Necesita playwright-core (npm i --prefix /tmp/pw playwright-core) y Chrome (el de los runners de GitHub, o CHROME=ruta).
-const fs = require('fs');
-let pw; for (const p of [process.env.PW_DIR, '/tmp/pw/node_modules/playwright-core', 'playwright-core', 'playwright']) { if (!p) continue; try { pw = require(p); break; } catch (e) { } }
-if (!pw) { console.error('sin playwright-core'); process.exit(2); }
-const exe = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(p => p && fs.existsSync(p) && fs.statSync(p).isFile())[0];
-(async () => {
-  const b = await pw.chromium.launch(Object.assign({ args: ['--no-sandbox'] }, exe ? { executablePath: exe } : {}));
-  try {
-    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
-    await p.route(/bonerio-vivo|googletagmanager|google-analytics|supabase\.co/, r => r.abort());
-    await p.goto(process.argv[2] || 'http://localhost:8765/index.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const leer = () => p.evaluate(() => {
-      const it = id => Array.from(document.querySelectorAll('#' + id + ' .it')).map(x => ({ tag: (x.querySelector('.tg') || {}).textContent || '', t: (x.querySelector('b') || {}).textContent || '', d: x.getAttribute('title') || '' }));
-      const v = document.getElementById('hmVOLb'), o = document.getElementById('hmOPPb');
-      const listo = !!(window.VOLX && window.VOLX.spk) && o && !/Calculando/.test(o.textContent) && v && !/Calculando|Cargando/.test(v.textContent);
-      let raw = null; try { raw = window.HMSIGF ? window.HMSIGF() : null; } catch (e) { raw = null; } // los datos crudos, para las alertas con umbral propio (volx, fwdz, rotx)
-      return { listo, opp: it('hmOPPb'), vol: it('hmVOLb'), raw };
-    });
-    let r = null; const t0 = Date.now();
-    while (Date.now() - t0 < 90000) { await p.waitForTimeout(5000); r = await leer(); if (r.listo && Date.now() - t0 > 25000) break; } // los forwards y las rotaciones llegan unos segundos después del volumen
-    // la lista completa de Oportunidades (plegada muestra solo algunas)
-    await p.evaluate(() => { const x = document.querySelector('#hmOPP [data-opx]'); if (x && /Ver las/.test(x.textContent)) x.click(); });
-    await p.waitForTimeout(800); r = await leer();
-    process.stdout.write(JSON.stringify({ ts: new Date().toISOString(), listo: r.listo, opp: r.opp, vol: r.vol, raw: r.raw }));
-  } finally { await b.close(); }
-})().catch(e => { console.error(e.message || e); process.exit(1); });
+/* Historial de las señales (Trade ideas): abre la página en Chromium, lee las ideas sugeridas de la rueda (rotaciones, bonos baratos
+   contra su curva y pares de acciones, con sus precios) y las agrega a data/senales.json. La tarjeta «Historial de las señales» las valúa después.
+   Uso: node scripts/senales.js   (lo corre el cierre diario; necesita playwright con Chromium) */
+const fs = require('fs'), path = require('path');
+const { STUB, serve } = require('./reporte_web.js');
+const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'data', 'senales.json');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function main() {
+  const { chromium } = require('playwright');
+  const srv = await serve(), base = 'http://127.0.0.1:' + srv.address().port;
+  const b = await chromium.launch();
+  const page = await b.newPage({ viewport: { width: 1400, height: 1000 }, serviceWorkers: 'block' });
+  await page.route('**/supabase-js@*/**', r => r.fulfill({ body: STUB, contentType: 'application/javascript' }));
+  await page.route('**/index.html', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/var FREE_HASTA = '[^']*'/, "var FREE_HASTA = '2099-01-01'"), contentType: 'text/html' }));
+  await page.goto(base + '/index.html');
+  const t0 = Date.now(); while (Date.now() - t0 < 60000 && !(await page.evaluate(() => window.PXQ && Object.keys(window.PXQ).length > 50 && window.ROTX).catch(() => false))) await wait(1000);
+  await wait(5000);
+  await page.evaluate(() => window.switchTab('pesos')); await wait(6000); // Curva Pesos arma las curvas que usan las rotaciones
+  await page.evaluate(() => window.switchTab('trd'));
+  let r = null; const t1 = Date.now();
+  while (Date.now() - t1 < 90000) { r = await page.evaluate(() => window.TRDSG).catch(() => null); if (r && r.live > 0 && r.s.length) break; await wait(2000); }
+  await b.close(); srv.close();
+  if (!r || !r.s.length) { console.log('señales: no se pudieron leer'); return; }
+  const day = (process.env.RUEDA || process.env.FORCE_DATE || new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10));
+  let J = { d: {} }; try { J = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { }
+  J.d = J.d || {}; J.d[day] = r.s.filter(s => (s.t === 'bar' ? s.p > 0 : s.pa > 0 && s.pb > 0)).map(s => { const o = {}; Object.keys(s).forEach(k => { const v = s[k]; o[k] = typeof v === 'number' ? +v.toPrecision(7) : v; }); return o; });
+  const ks = Object.keys(J.d).sort(); ks.slice(0, Math.max(0, ks.length - 400)).forEach(k => delete J.d[k]); // un año y medio de ruedas
+  fs.writeFileSync(OUT, JSON.stringify(J));
+  console.log('señales', day, J.d[day].length);
+}
+main().catch(e => { console.error(e); process.exit(1); });

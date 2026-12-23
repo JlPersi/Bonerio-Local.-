@@ -148,5 +148,5 @@ async function main() {
   await b.close(); srv.close();
 }
 
-module.exports = { extract, onsix, STUB };
+module.exports = { extract, onsix, STUB, serve };
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
