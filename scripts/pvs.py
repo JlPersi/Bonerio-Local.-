@@ -14,12 +14,12 @@ TP = {"SUB_SOBERANO": "usd", "SUB_SOBERANO_DOLLAR_LINKED": "dl", "SUB_SOBERANO_T
       "SUB_SOBERANO_CER": "cer", "SUB_SOBERANO_FIXED_RATE": "fija"}
 # especie en pesos -> (MEP, cable); los que no tienen especie en dólares se valúan con el precio en pesos ÷ MEP
 SPEC = {"BA37D": ("BA7DD", "BA7DC"), "BB37D": ("BB7DD", "BB7DC"), "BC37D": ("BC7DD", "BC7DC"), "BDC33": ("BC33D", "BC33C"),
-        "BDC36": ("BC36D", "BC36C"), "CO26": ("CO26D", None), "CO32": ("CO32D", "CO32C"), "CO35": ("CO35D", "CO35C"),
+        "BDC36": ("BC36D", "BC36C"), "CO26": ("CO26D", None), "CO29": ("CO29D", None), "CO32": ("CO32D", "CO32C"), "CO35": ("CO35D", "CO35C"),
         "ERM33": ("EM33D", "EM33C"), "NDG34": ("NDG4D", "NDG4C"), "NDT11": ("NDT1D", "NDT1C"), "NDT25": ("NDT5D", "NDT5C"),
         "PMM29": ("PM29D", "PM29C"), "PUA36": ("PUA6D", "PUA6C"), "PUL26": ("PU26D", "PU26C"), "SA24D": ("S24DD", "S24DC"),
         "SFD34": ("SFD4D", "SFD4C"), "SJO35": ("SJO5D", "SJO5C")}
 EMIS = {"BA37D": "Buenos Aires", "BB37D": "Buenos Aires", "BC37D": "Buenos Aires", "CH24D": "Chubut",
-        "CO24D": "Córdoba", "CO26": "Córdoba", "CO27D": "Córdoba", "CO32": "Córdoba", "CO35": "Córdoba", "CO2D7": "Córdoba", "COD7": "Córdoba", "COY27": "Córdoba",
+        "CO24D": "Córdoba", "CO26": "Córdoba", "CO29": "Córdoba", "CO27D": "Córdoba", "CO32": "Córdoba", "CO35": "Córdoba", "CO2D7": "Córdoba", "COD7": "Córdoba", "COY27": "Córdoba",
         "ERF25": "Entre Ríos", "ERM33": "Entre Ríos", "ERE27": "Entre Ríos", "JUS22": "Jujuy",
         "NDT11": "Neuquén", "NDT25": "Neuquén", "NDG34": "Neuquén", "PMM29": "Mendoza", "PMA28": "Mendoza", "PMD26": "Mendoza", "PMM27": "Mendoza",
         "SA24D": "Salta", "SF27D": "Santa Fe", "SFD34": "Santa Fe", "SFN27": "Santa Fe", "TFU27": "Tierra del Fuego",
