@@ -385,13 +385,18 @@
   var lsT = function () { try { return +localStorage.getItem('blSyncT') || 0; } catch (e) { return 0; } };
   function pack() { var o = {}; SK.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) { } }); return o; }
   function push() { if (!sb || !user || SYN.no || !SYN.on) return; var t = lsT() || Date.now(); sb.from('preferencias').upsert({ user_id: user.id, datos: pack(), actualizado: new Date(t).toISOString() }, { onConflict: 'user_id' }).then(function (r) { if (r.error) { console.warn('preferencias', r.error.message); if (/does not exist|schema cache|relation/i.test(r.error.message)) SYN.no = true; } }, function () { }); }
-  (function () { try { var P = Storage.prototype, si = P.setItem, ri = P.removeItem, mark = function (st, k) { if (st !== localStorage || SK.indexOf(k) < 0) return; try { si.call(localStorage, 'blSyncT', String(Date.now())); } catch (e) { } clearTimeout(SYN.t); SYN.t = setTimeout(push, 3000); };
+  (function () { try { var P = Storage.prototype, si = P.setItem, ri = P.removeItem, mark = function (st, k) { if (st !== localStorage || SK.indexOf(k) < 0 || !SYN.on) return; try { si.call(localStorage, 'blSyncT', String(Date.now())); } catch (e) { } clearTimeout(SYN.t); SYN.t = setTimeout(push, 3000); };
     P.setItem = function (k, v) { var old = null; try { old = this === localStorage ? localStorage.getItem(k) : null; } catch (e) { } si.call(this, k, v); if (old !== String(v)) mark(this, k); };
     P.removeItem = function (k) { ri.call(this, k); mark(this, k); }; } catch (e) { } })();
   function mrg(a, b) { // lo de la cuenta manda; de este navegador se suma lo que falta (por id en las listas, por nombre en los objetos)
     if (Array.isArray(a) && Array.isArray(b)) { var ids = {}, js = {}; a.forEach(function (x) { if (x && x.id != null) ids[x.id] = 1; js[JSON.stringify(x)] = 1; }); return a.concat(b.filter(function (x) { return x && x.id != null ? !ids[x.id] : !js[JSON.stringify(x)]; })); }
     if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) { var o = {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); Object.keys(b).forEach(function (k) { o[k] = k in a ? mrg(a[k], b[k]) : b[k]; }); return o; }
     return a; }
+  function full(k, v) { // ¿hay algo cargado? (no cuenta un {} o [] vacío; en pfSets1 mira los bonos de cada cartera)
+    if (v == null || v === '') return false; var o; try { o = JSON.parse(v); } catch (e) { return true; }
+    if (k === 'pfSets1' && o && o.s) o = o.s;
+    var h = function (x) { if (x == null || x === '' || x === false) return false; if (Array.isArray(x)) return x.some(h); if (typeof x === 'object') return Object.keys(x).some(function (i) { return h(x[i]); }); return true; };
+    return h(o); }
   function sync() { // una vez por usuario y por página; los widgets del tablero (iframes) solo suben, no traen ni recargan
     if (!sb || !user || SYN.uid === user.id) return; SYN.uid = user.id;
     sb.from('preferencias').select('datos,actualizado').eq('user_id', user.id).maybeSingle().then(function (r) {
@@ -399,7 +404,8 @@
       SYN.on = true; var d = r.data, loc = lsT(), srv = d && d.actualizado ? Date.parse(d.actualizado) : 0, mine = pack();
       if (!d || !d.datos) { if (Object.keys(mine).length) { try { localStorage.setItem('blSyncT', String(lsT() || Date.now())); } catch (e) { } clearTimeout(SYN.t); push(); } return; }
       if (window.top !== window) return;
-      if (!loc && Object.keys(mine).length) { // primera vez en este navegador con datos propios: se juntan los dos (carteras, tableros y favoritos de las dos computadoras) y se sube la unión
+      // primera vez en este navegador con datos propios, o la cuenta tiene vacío algo que acá está cargado: se juntan los dos (carteras, tableros y favoritos de las dos computadoras) y se sube la unión. Así una computadora vacía nunca borra lo cargado en otra
+      if ((!loc && Object.keys(mine).length) || SK.some(function (k) { return full(k, mine[k]) && !full(k, d.datos[k]); })) {
         var ch2 = false; SK.forEach(function (k) { var a = d.datos[k], b = mine[k]; if (a == null) return; var v = a; if (b != null && b !== a) { try { v = JSON.stringify(mrg(JSON.parse(a), JSON.parse(b))); } catch (e) { v = a; } } try { if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); ch2 = true; } } catch (e) { } });
         clearTimeout(SYN.t); try { localStorage.setItem('blSyncT', String(Date.now())); } catch (e) { } push(); if (ch2) location.reload(); return; }
       if (srv > loc || !Object.keys(mine).length) { var ch = false, si = Storage.prototype.setItem; SK.forEach(function (k) { var v = d.datos[k]; try { if (v != null && localStorage.getItem(k) !== v) { localStorage.setItem(k, v); ch = true; } } catch (e) { } });
