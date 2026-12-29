@@ -14142,6 +14142,7 @@ window.USTX = (function () {
           [['d', 'Diario'], ['w', 'Semanal'], ['m', 'Mensual']].map(function (x) { return '<button type="button" data-q="' + x[0] + '" class="' + (FRQ === x[0] ? 'on' : '') + '"' + (RNG === 'in' ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' + (window.BLBND ? window.BLBND.ui(true) : '') + dlb('bnCPr', 'Precio') + '</div></div>' +
           '<div class="bnCh"><canvas id="bnChC"></canvas><div class="bnE" id="bnChE"></div></div><p class="bnNt" id="bnChN"></p></div>' +
         '<div data-norf class="card" id="bnCPu"><div class="bnH"><div><p class="qh">Puntas</p><p class="qs" id="bnPuS">' + esc(symOf()) + (CIM ? ' · contado inmediato (Primary)' : ' · en vivo') + '</p></div>' + dlb('bnCPu', 'Puntas') + '</div><div id="bnBk"></div></div></div>' +
+      '<div data-norf class="card" id="bnCVo" style="margin-top:20px"><div class="bnH"><div><p class="qh">Volumen operado</p><p class="qs" id="bnVoS">&nbsp;</p></div></div><div style="position:relative;height:260px"><canvas id="bnVoC"></canvas></div><p class="bnNt" id="bnVoN"></p></div>' +
       '<div class="bnG2"><div class="card" data-norf id="bnCRe"><div class="bnH"><div><p class="qh">Rendimiento y riesgo</p><p class="qs">Al precio de ' + (usd ? K + especie + ' en dólares' + (r.cierre ? ' (cierre del ' + r.cierre.slice(8, 10) + '/' + r.cierre.slice(5, 7) + ', sin precio en vivo)' : '') : 'hoy') + ', liquidando el ' + dmy(r.s) + '. Por 100 VN' + (usd ? ' originales' : '') + '.</p></div>' + dlb('bnCRe', 'Rendimiento') + '</div><div class="kv">' +
           kv(r.tl, pc(r.tir)) + kv('TNA', pc(r.tna)) + kv('TEM', pc(r.tem)) +
           kv('Duración de Macaulay', du ? fm(du.mac, 2) + '<i>años</i>' : '—') + kv(r.mdS != null ? 'Duración efectiva' : 'Duración modificada', fm(md, 2) + (r.mdS != null ? '<i>de margen ' + fm(r.mdS, 2) + '</i>' : '')) + kv('Convexidad', fm(cvx, 2)) +
@@ -14207,7 +14208,31 @@ window.USTX = (function () {
   }
 
   /* gráfico de precio */
+  function drawVol() { // el monto operado de cada rueda (data/volumen.json, 24 hs de data912) con su promedio de 20 ruedas, en el rango y la frecuencia del gráfico de precio
+    var cv = document.getElementById('bnVoC'), sb = document.getElementById('bnVoS'), nt = document.getElementById('bnVoN'); if (!cv || !window.VOLX || !window.VOLX.raw) return;
+    var k0 = K, sym = symOf();
+    window.VOLX.raw(function (D) {
+      if (K !== k0 || !document.getElementById('bnVoC')) return;
+      var o = D && D.t && D.t[sym]; if (!o) { sb.textContent = sym + ' · sin volumen guardado'; nt.textContent = ''; if (CH.vo) { CH.vo.destroy(); CH.vo = null; } return; }
+      var P = [], x = 0; o.i.forEach(function (d, j) { x += d; var ds = D.dates[x]; if (ds && bxIsBiz(bxDayNum(ds))) P.push({ d: ds, e: o.e[j], v: o.v[j] }); }); // sin los días que no hubo rueda (data912 a veces repite el último)
+      var days = { '1m': 31, '3m': 92, '6m': 183, '1a': 366 }[RNG], t1 = P.length ? bxDayNum(P[P.length - 1].d) : 0, A = days ? P.filter(function (q) { return bxDayNum(q.d) > t1 - days; }) : P.slice(); if (RNG === 'in') A = P.filter(function (q) { return bxDayNum(q.d) > t1 - 92; });
+      var q20 = P.slice(-20), avg = q20.length ? q20.reduce(function (a, q) { return a + q.e; }, 0) / q20.length : null;
+      var G = A; if (FRQ !== 'd' && RNG !== 'in') { var M = {}, ord = []; A.forEach(function (q) { var t = bxDayNum(q.d), key = FRQ === 'm' ? q.d.slice(0, 7) : String(t - ((t + 3) % 7)); if (!M[key]) { M[key] = { d: q.d, e: 0, v: 0, n: 0 }; ord.push(key); } M[key].e += q.e; M[key].v += q.v; M[key].n++; }); G = ord.map(function (k) { return M[k]; }); }
+      var cur = /[DC]$/.test(sym) && o.s !== 'P' ? 'US$' : '$', fmM = function (v) { return v == null ? '—' : cur + ' ' + (v >= 1e9 ? fm(v / 1e9, 2) + ' mil M' : v >= 1e6 ? fm(v / 1e6, 1) + ' M' : fm(v / 1e3, 0) + ' mil'); };
+      var tot = A.reduce(function (a, q) { return a + q.e; }, 0), last = P[P.length - 1];
+      sb.textContent = sym + ' · monto ' + (FRQ === 'w' && RNG !== 'in' ? 'semanal' : FRQ === 'm' && RNG !== 'in' ? 'mensual' : 'por rueda') + ' (24 hs)';
+      nt.innerHTML = last ? 'Última rueda guardada (' + last.d.split('-').reverse().join('/') + '): <b>' + fmM(last.e) + '</b> (' + fm(last.v, 0) + ' VN). Promedio de 20 ruedas: <b>' + fmM(avg) + '</b>. En el período: ' + fmM(tot) + ' en ' + A.length + ' ruedas. Solo plazo 24 hs, el de data912.' : '';
+      var css = function (n) { try { return getComputedStyle(document.body).getPropertyValue(n).trim(); } catch (e) { return ''; } }, tx = css('--mu') || '#999', bd = css('--bd') || 'rgba(128,128,128,.2)';
+      if (CH.vo) CH.vo.destroy();
+      var sets = [{ type: 'bar', label: 'Monto', data: G.map(function (q) { return q.e; }), backgroundColor: 'rgba(92,200,255,.55)', borderColor: '#5cc8ff', borderWidth: 0, order: 2 }];
+      if (FRQ === 'd' || RNG === 'in') sets.push({ type: 'line', label: 'Promedio 20 ruedas', data: G.map(function (q) { var i = P.indexOf(q), w = P.slice(Math.max(0, i - 19), i + 1); return w.length >= 5 ? w.reduce(function (a, z) { return a + z.e; }, 0) / w.length : null; }), borderColor: '#ffc542', borderWidth: 1.8, pointRadius: 0, fill: false, order: 1 });
+      CH.vo = new Chart(cv.getContext('2d'), { data: { labels: G.map(function (q) { return q.d.slice(8, 10) + '/' + q.d.slice(5, 7) + (RNG === 'max' || RNG === '1a' ? '/' + q.d.slice(2, 4) : ''); }), datasets: sets }, options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: tx, boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmM(c.parsed.y); } } } },
+        scales: { x: { ticks: { color: tx, maxTicksLimit: 10, autoSkip: true }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: tx, callback: function (v) { return v === 0 ? '0' : fmM(v).replace(cur + ' ', ''); } }, grid: { color: bd } } } } });
+    });
+  }
   function drawChart() {
+    try { drawVol(); } catch (e) { console.error('volumen ficha', e); }
     var cv = document.getElementById('bnChC'); if (!cv || typeof Chart === 'undefined') return; kill('ch');
     var sym = symOf(), em = document.getElementById('bnChE'), nt = document.getElementById('bnChN'), sub = document.getElementById('bnChS'), unit = SP ? 'US$ ' : '$ ', pts = [], lbl, R = RNG;
     em.textContent = ''; nt.textContent = '';
