@@ -571,7 +571,7 @@ window.BLBND = (function () {
   var cur = null;
   var heading = function (box) { // el título de la sección del gráfico, si está cerca
     for (var el = box.parentNode, k = 0; el && el !== document.body && k < 4; el = el.parentNode, k++) {
-      var h = el.querySelector('h4, .qh, h3'); if (h && !box.contains(h)) { h = h.cloneNode(true); [].forEach.call(h.querySelectorAll('.no'), function (n) { n.remove(); }); return h.textContent.trim(); } // sin el número de la tarjeta
+      var h = el.querySelector('h4, .qh, h3, [data-dlh]'); if (h && !box.contains(h)) { h = h.cloneNode(true); [].forEach.call(h.querySelectorAll('.no'), function (n) { n.remove(); }); return h.textContent.trim(); } // sin el número de la tarjeta
     }
     return '';
   };
@@ -604,8 +604,8 @@ window.BLBND = (function () {
   }
   function legItems(box) { // la leyenda en HTML que acompaña al gráfico (por ej. .vdleg: punto verde «La tasa bajó», línea punteada «Curva ayer»): cada ítem con su muestra
     var lg = null; for (var n = box, k = 0; n && k < 3 && !lg; n = n.parentElement, k++) for (var sb = n.previousElementSibling; sb && !lg; sb = sb.previousElementSibling) { if (sb.querySelector('canvas')) break; if (/(^|\s|-)\w*leg\b/.test(sb.className) || sb.hasAttribute('data-dlleg')) lg = sb; }
-    if (!lg || !lg.getClientRects().length) return [];
     var tr = function (c) { return c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c) ? c : null; };
+    if (!lg || !lg.getClientRects().length) return chItems(box);
     return [].map.call(lg.children, function (sp) {
       var tx = sp.textContent.replace(/\s+/g, ' ').trim(), i = sp.querySelector('i'); if (!tx || tx.length > (i ? 70 : 62)) return null; // los ítems con muestra y las aclaraciones cortas (Tamaño del punto: monto operado); las largas quedan en la página
       if (!i) return { tx: tx };
@@ -614,6 +614,21 @@ window.BLBND = (function () {
       if (w < 1 && bl) return { tx: tx, sw: { line: 1, w: 14, lw: bl, lc: c.borderLeftColor } };
       return { tx: tx, sw: { w: w, h: h || w, round: parseFloat(c.borderTopLeftRadius) >= Math.min(w, h || w) / 2 - 0.5, bg: tr(c.backgroundColor), lc: bt ? tr(c.borderTopColor) : null, lw: bt } };
     }).filter(Boolean);
+  }
+  function chItems(box) { // sin leyenda en HTML: cada serie del gráfico con su muestra (línea llena o punteada, punto, banda ±σ), o lo que dice dataset.dlLeg
+    var cv = box.querySelector('canvas'), ch = cv && Chart.getChart(cv); if (!ch) return [];
+    var str = function (c) { c = Array.isArray(c) ? c[0] : c; return typeof c === 'string' && !/^transparent$|rgba\([^)]*,\s*0\)$/.test(c) ? c : null; }, out = [], seen = {}, band = 0;
+    ch.data.datasets.forEach(function (d, i) {
+      var l = String(d.label || '').trim(); if (!l || d.dlSkip || seen[l] || !ch.isDatasetVisible(i)) return; seen[l] = 1;
+      if (/^[+−-]\s?\d?\s?σ$/.test(l)) { if (!band++) out.push({ tx: 'Banda ±' + (l.match(/\d/) || ['1'])[0] + 'σ', sw: { w: 16, h: 10, bg: 'rgba(161,161,170,.28)', lc: 'rgba(161,161,170,.7)', lw: 1 } }); return; }
+      if (d.dlLeg) { d.dlLeg.forEach(function (it) { out.push(it); }); return; } // un color por punto: el dataset dice qué significa cada color
+      var ty = d.type || ch.config.type, pr = d.pointRadius, ln = (ty === 'line' || ty === 'bar') && (ty === 'bar' || !(Array.isArray(pr) ? Math.max.apply(null, pr) : pr));
+      if (ty === 'bar') { out.push({ tx: l, sw: { w: 12, h: 12, bg: str(d.backgroundColor) || str(d.borderColor) } }); return; }
+      if (ln) { out.push({ tx: l, sw: { line: 1, w: 22, lw: Math.min(+d.borderWidth || 2, 3), lc: str(d.borderColor) || '#888', dash: !!(d.borderDash && d.borderDash.length) } }); return; }
+      var ps = Array.isArray(d.pointStyle) ? d.pointStyle[0] : d.pointStyle, bg = str(d.backgroundColor); if (Array.isArray(d.backgroundColor) && d.backgroundColor.some(function (c) { return c !== d.backgroundColor[0]; })) bg = 'rgba(161,161,170,.95)'; // un color por punto: el color lo explica dlLeg
+      out.push({ tx: l, sw: { w: 11, h: 11, round: ps !== 'rectRot' && ps !== 'rect' && ps !== 'triangle', dia: ps === 'rectRot', tri: ps === 'triangle', bg: bg, lc: bg ? null : str(d.borderColor), lw: 1.5 } });
+    });
+    out.forEach(function (it) { it.auto = 1; }); return out.length > 1 ? out.slice(0, 14) : [];
   }
   window.ampSnap = function (box, scale) { // la imagen de un solo gráfico, armada como la ventana de Ampliar: ancho fijo, título arriba y la marca; no depende del ancho de la pantalla
     return new Promise(function (ok, ko) {
@@ -624,7 +639,8 @@ window.BLBND = (function () {
       document.body.appendChild(hold); box.parentNode.insertBefore(ph, box); hold.appendChild(box); box.style.cssText = css0 + ';position:absolute;inset:0;width:auto;height:auto;max-width:none;margin:0';
       var L = ch.options.layout || (ch.options.layout = {}), p = L.padding, P = typeof p === 'number' ? { top: p, right: p, bottom: p, left: p } : Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, p || {}), d0 = ch.options.devicePixelRatio;
       P.top += 34; L.padding = P; ch.$amp = 1; ch.options.devicePixelRatio = s;
-      var back = function () { ch.$amp = 0; L.padding = p; ch.options.devicePixelRatio = d0; box.style.cssText = css0; if (ph.parentNode) ph.parentNode.replaceChild(box, ph); hold.remove(); try { ch.resize(); ch.update('none'); } catch (e) { } };
+      var PL = ch.options.plugins || {}, lgd = PL.legend, ld0 = lgd ? lgd.display : undefined; if (LG.length && lgd && LG.some(function (it) { return it.auto; })) lgd.display = false;
+      var back = function () { if (lgd && ld0 !== undefined) lgd.display = ld0; else if (lgd) delete lgd.display; ch.$amp = 0; L.padding = p; ch.options.devicePixelRatio = d0; box.style.cssText = css0; if (ph.parentNode) ph.parentNode.replaceChild(box, ph); hold.remove(); try { ch.resize(); ch.update('none'); } catch (e) { } };
       try { ch.resize(); ch.update('none'); } catch (e) { back(); ko(e); return; }
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         try {
@@ -633,7 +649,7 @@ window.BLBND = (function () {
           o.width = (W + 2 * pad) * s; o.height = (H + hh + 2 * pad) * s; x.scale(s, s);
           x.fillStyle = v('--card', '#fff'); x.fillRect(0, 0, W + 2 * pad, H + hh + 2 * pad);
           if (t) { x.fillStyle = v('--tx', '#111'); x.font = '700 17px ' + ff; x.textBaseline = 'middle'; x.fillText(t, pad, pad + 14); }
-          LR.forEach(function (ln, i) { var y = pad + (t ? 40 : 0) + i * 22 + 9, cx = pad; x.font = '500 13px ' + ff; x.textBaseline = 'middle'; ln.forEach(function (it) { var q = it.sw; if (q) { x.save(); if (q.line) { x.strokeStyle = q.lc; x.lineWidth = q.lw; x.setLineDash(q.dash ? [5, 4] : []); x.beginPath(); x.moveTo(cx, y); x.lineTo(cx + q.w, y); x.stroke(); } else { x.beginPath(); if (q.round) x.arc(cx + q.w / 2, y, q.h / 2, 0, 7); else x.rect(cx, y - q.h / 2, q.w, q.h); if (q.bg) { x.fillStyle = q.bg; x.fill(); } if (q.lc) { x.strokeStyle = q.lc; x.lineWidth = q.lw; x.stroke(); } } x.restore(); cx += q.w + 7; } x.fillStyle = v('--mu', '#888'); x.fillText(it.tx, cx, y); cx += x.measureText(it.tx).width + 20; }); });
+          LR.forEach(function (ln, i) { var y = pad + (t ? 40 : 0) + i * 22 + 9, cx = pad; x.font = '500 13px ' + ff; x.textBaseline = 'middle'; ln.forEach(function (it) { var q = it.sw; if (q) { x.save(); if (q.line) { x.strokeStyle = q.lc; x.lineWidth = q.lw; x.setLineDash(q.dash ? [5, 4] : []); x.beginPath(); x.moveTo(cx, y); x.lineTo(cx + q.w, y); x.stroke(); } else { x.beginPath(); if (q.round) x.arc(cx + q.w / 2, y, q.h / 2, 0, 7); else if (q.dia) { x.moveTo(cx + q.w / 2, y - q.h / 2 - 1); x.lineTo(cx + q.w + 1, y); x.lineTo(cx + q.w / 2, y + q.h / 2 + 1); x.lineTo(cx - 1, y); x.closePath(); } else if (q.tri) { x.moveTo(cx + q.w / 2, y - q.h / 2 - 1); x.lineTo(cx + q.w + 1, y + q.h / 2); x.lineTo(cx - 1, y + q.h / 2); x.closePath(); } else x.rect(cx, y - q.h / 2, q.w, q.h); if (q.bg) { x.fillStyle = q.bg; x.fill(); } if (q.lc) { x.strokeStyle = q.lc; x.lineWidth = q.lw; x.stroke(); } } x.restore(); cx += q.w + 7; } x.fillStyle = v('--mu', '#888'); x.fillText(it.tx, cx, y); cx += x.measureText(it.tx).width + 20; }); });
           x.strokeStyle = v('--bd', '#ddd'); x.lineWidth = 1; x.beginPath(); if (x.roundRect) x.roundRect(pad + 0.5, pad + hh + 0.5, W - 1, H - 1, 10); else x.rect(pad + 0.5, pad + hh + 0.5, W - 1, H - 1); x.stroke();
           x.drawImage(cv, pad + cv.offsetLeft, pad + hh + cv.offsetTop, cv.clientWidth, cv.clientHeight);
           back(); ok(o);
@@ -1412,7 +1428,7 @@ window.curveFitUSD = function (pts, model, minN) {
   <div class="card">
       <div class="status" style="justify-content: space-between;">
           <div>
-              <p style="margin: 0; color: var(--tx); font-size: 16px; font-weight: 600;">Curva Soberana Hard Dollar</p>
+              <p data-dlh style="margin: 0; color: var(--tx); font-size: 16px; font-weight: 600;">Curva Soberana Hard Dollar</p>
               <p class="note xp" style="margin-top: 4px;">Scatter Plot de TIR vs. Duración Modificada calculada en vivo.</p>
           </div>
           <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu);margin-left:auto;margin-right:12px;" data-html2canvas-ignore="true">Modelo de curva<select id="usdCurveModel" onchange="window.USD_MODEL=this.value;try{window.updateCurveChart();window.updateSpreadChart&&window.updateSpreadChart();window.renderQuant&&window.renderQuant('all');}catch(e){console.error(e)}"><option value="log">Logarítmica</option><option value="sqrt">Raíz cuadrada</option><option value="lin">Lineal</option><option value="quad">Cuadrática</option><option value="ns">Nelson-Siegel</option></select></label>
@@ -4136,7 +4152,8 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
       if (mf) sets.push({ type: 'line', label: 'Curva a precio de mercado', data: Array.from({ length: 61 }, function (_, i) { var xx = fx0 + (fx1 - fx0) * Math.pow(i / 60, 1.5); return { x: xx, y: mf.f(xx) }; }), borderColor: 'rgba(161,161,170,.85)', borderDash: [6, 5], borderWidth: 1.8, pointRadius: 0, fill: false, order: 4 });
       sets.push({ type: 'scatter', label: 'A precio de mercado', data: PS_.map(function (p) { return { x: p.x, y: p.mk, k: p.k }; }), noLabel: true, backgroundColor: 'transparent', borderColor: 'rgba(161,161,170,.95)', borderWidth: 2, pointRadius: 6, hoverRadius: 7, order: 2 });
     }
-    sets.push({ type: 'scatter', label: 'Instrumentos', data: P, fairPts: !!fit, backgroundColor: P.map(col), borderColor: P.map(function (p) { return p.sup ? css('--ac') : col(p); }), borderWidth: P.map(function (p) { return p.sup ? 3 : 1; }), pointRadius: 7, hoverRadius: 9, pointStyle: P.map(function (p) { return p.dual ? 'triangle' : 'circle'; }), order: 1 });
+    var dlLeg = fit && !spec.zero && !P.some(function (p) { return p.byDiff; }) ? [[GR, 'Barato contra la curva'], [RD, 'Caro contra la curva'], [FCOL, 'Sobre la curva (±0,25σ)']].map(function (a) { return { tx: a[1], sw: { w: 11, h: 11, round: 1, bg: a[0] } }; }).concat(P.some(function (p) { return p.dual; }) ? [{ tx: 'Dual (triángulo)', sw: { w: 11, h: 11, tri: 1, bg: '#a1a1aa' } }] : []) : null;
+    sets.push({ type: 'scatter', label: 'Instrumentos', dlLeg: dlLeg, data: P, fairPts: !!fit, backgroundColor: P.map(col), borderColor: P.map(function (p) { return p.sup ? css('--ac') : col(p); }), borderWidth: P.map(function (p) { return p.sup ? 3 : 1; }), pointRadius: 7, hoverRadius: 9, pointStyle: P.map(function (p) { return p.dual ? 'triangle' : 'circle'; }), order: 1 });
     var sf = spec.sfx == null ? '%' : spec.sfx;
     if (G.length) { var gc = G.map(col); sets.push({ type: 'scatter', label: 'Con tu escenario', data: G, fairPts: false, noLabel: true, ghostPts: true, unitPb: sf === '%', unit: sf, glow: gc.map(function (c) { return rgba(c, 0.55); }), backgroundColor: gc.map(function (c) { return rgba(c, 0.38); }), borderColor: gc.map(function (c) { return rgba(c, 0.75); }), borderWidth: 1, pointRadius: 7, hoverRadius: 9, pointStyle: G.map(function (p) { return p.dual ? 'triangle' : 'circle'; }), order: 2 }); }
     var bek = /breakeven/.test(spec.label) ? { psC2: 'psPi2', psC3: 'psTam3', psC4: 'psDev4' }[id] : null, uvv = bek ? parseFloat((document.getElementById(bek) || {}).value) : NaN;
