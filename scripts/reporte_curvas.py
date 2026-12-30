@@ -105,11 +105,16 @@ def cer10f(PSD, biz):
     except Exception:
         pass
 
+    def nohab(t):  # como la página: feriados fijos (PX.HOL arranca en ago-23; el CER base del canje es del 31/12/2003), Día del Bancario y el 24 y 31 de diciembre (desde 2015)
+        x = dt.date(1970, 1, 1) + dt.timedelta(days=t)
+        md = (x.month, x.day)
+        return md in ((1, 1), (5, 1), (5, 25), (7, 9), (12, 8), (12, 25), (11, 6)) or (x.year >= 2015 and md in ((12, 24), (12, 31)))
+
     def cer10(t):
         d, n = t, 0
         while n < 10:
             d -= 1
-            if biz(d):
+            if biz(d) and not nohab(d):
                 n += 1
         while d not in cer and d > t - 40:
             d -= 1
