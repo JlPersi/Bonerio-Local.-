@@ -603,10 +603,23 @@ window.BLBND = (function () {
     document.body.appendChild(ov); document.documentElement.style.overflow = 'hidden'; document.addEventListener('keydown', key);
     requestAnimationFrame(function () { resize(box); }); ov.querySelector('#ampX').focus({ preventScroll: true });
   }
+  function legItems(box) { // la leyenda en HTML que acompaña al gráfico (por ej. .vdleg: punto verde «La tasa bajó», línea punteada «Curva ayer»): cada ítem con su muestra
+    var lg = null; for (var n = box, k = 0; n && k < 3 && !lg; n = n.parentElement, k++) for (var sb = n.previousElementSibling; sb && !lg; sb = sb.previousElementSibling) { if (sb.querySelector('canvas')) break; if (/(^|\s|-)\w*leg\b/.test(sb.className) || sb.hasAttribute('data-dlleg')) lg = sb; }
+    if (!lg || !lg.getClientRects().length) return [];
+    var tr = function (c) { return c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c) ? c : null; };
+    return [].map.call(lg.children, function (sp) {
+      var tx = sp.textContent.replace(/\s+/g, ' ').trim(), i = sp.querySelector('i'); if (!tx || tx.length > (i ? 70 : 62)) return null; // los ítems con muestra y las aclaraciones cortas (Tamaño del punto: monto operado); las largas quedan en la página
+      if (!i) return { tx: tx };
+      var c = getComputedStyle(i), w = parseFloat(c.width) || 12, h = parseFloat(c.height) || 0, bt = parseFloat(c.borderTopWidth) || 0, bl = parseFloat(c.borderLeftWidth) || 0;
+      if (h < 1 && bt) return { tx: tx, sw: { line: 1, w: w, lw: bt, lc: c.borderTopColor, dash: /dash|dot/.test(c.borderTopStyle) } };
+      if (w < 1 && bl) return { tx: tx, sw: { line: 1, w: 14, lw: bl, lc: c.borderLeftColor } };
+      return { tx: tx, sw: { w: w, h: h || w, round: parseFloat(c.borderTopLeftRadius) >= Math.min(w, h || w) / 2 - 0.5, bg: tr(c.backgroundColor), lc: bt ? tr(c.borderTopColor) : null, lw: bt } };
+    }).filter(Boolean);
+  }
   window.ampSnap = function (box, scale) { // la imagen de un solo gráfico, armada como la ventana de Ampliar: ancho fijo, título arriba y la marca; no depende del ancho de la pantalla
     return new Promise(function (ok, ko) {
       var cv = box && box.querySelector('canvas'), ch = cv && Chart.getChart(cv); if (!ch) { ko(new Error('sin gráfico')); return; }
-      close(); var W = 1400, H = 740, s = scale || 2, t = heading(box), cs = getComputedStyle(box), ph = document.createElement('div'), css0 = box.style.cssText;
+      close(); var W = 1400, H = 740, s = scale || 2, t = heading(box), LG = legItems(box), cs = getComputedStyle(box), ph = document.createElement('div'), css0 = box.style.cssText;
       ph.style.height = box.offsetHeight + 'px'; ph.style.marginTop = cs.marginTop; ph.style.marginBottom = cs.marginBottom;
       var hold = document.createElement('div'); hold.setAttribute('data-html2canvas-ignore', 'true'); hold.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + W + 'px;height:' + H + 'px';
       document.body.appendChild(hold); box.parentNode.insertBefore(ph, box); hold.appendChild(box); box.style.cssText = css0 + ';position:absolute;inset:0;width:auto;height:auto;max-width:none;margin:0';
@@ -616,10 +629,12 @@ window.BLBND = (function () {
       try { ch.resize(); ch.update('none'); } catch (e) { back(); ko(e); return; }
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         try {
-          var v = function (k, d) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || d; }, pad = 22, hh = t ? 40 : 0, o = document.createElement('canvas'), x = o.getContext('2d'), ff = getComputedStyle(document.body).fontFamily;
+          var v = function (k, d) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || d; }, pad = 22, hh = t ? 40 : 0, o = document.createElement('canvas'), x = o.getContext('2d'), ff = getComputedStyle(document.body).fontFamily, LR = [];
+          if (LG.length) { x.font = '500 13px ' + ff; var cx = 0, ln = []; LG.forEach(function (it) { var w = (it.sw ? it.sw.w + 7 : 0) + x.measureText(it.tx).width; if (cx && cx + w > W) { LR.push(ln); ln = []; cx = 0; } ln.push(it); cx += w + 20; }); if (ln.length) LR.push(ln); hh += LR.length * 22 + 4; } // lo que representa cada cosa (la leyenda de la sección), chico, arriba del gráfico
           o.width = (W + 2 * pad) * s; o.height = (H + hh + 2 * pad) * s; x.scale(s, s);
           x.fillStyle = v('--card', '#fff'); x.fillRect(0, 0, W + 2 * pad, H + hh + 2 * pad);
           if (t) { x.fillStyle = v('--tx', '#111'); x.font = '700 17px ' + ff; x.textBaseline = 'middle'; x.fillText(t, pad, pad + 14); }
+          LR.forEach(function (ln, i) { var y = pad + (t ? 40 : 0) + i * 22 + 9, cx = pad; x.font = '500 13px ' + ff; x.textBaseline = 'middle'; ln.forEach(function (it) { var q = it.sw; if (q) { x.save(); if (q.line) { x.strokeStyle = q.lc; x.lineWidth = q.lw; x.setLineDash(q.dash ? [5, 4] : []); x.beginPath(); x.moveTo(cx, y); x.lineTo(cx + q.w, y); x.stroke(); } else { x.beginPath(); if (q.round) x.arc(cx + q.w / 2, y, q.h / 2, 0, 7); else x.rect(cx, y - q.h / 2, q.w, q.h); if (q.bg) { x.fillStyle = q.bg; x.fill(); } if (q.lc) { x.strokeStyle = q.lc; x.lineWidth = q.lw; x.stroke(); } } x.restore(); cx += q.w + 7; } x.fillStyle = v('--mu', '#888'); x.fillText(it.tx, cx, y); cx += x.measureText(it.tx).width + 20; }); });
           x.strokeStyle = v('--bd', '#ddd'); x.lineWidth = 1; x.beginPath(); if (x.roundRect) x.roundRect(pad + 0.5, pad + hh + 0.5, W - 1, H - 1, 10); else x.rect(pad + 0.5, pad + hh + 0.5, W - 1, H - 1); x.stroke();
           x.drawImage(cv, pad + cv.offsetLeft, pad + hh + cv.offsetTop, cv.clientWidth, cv.clientHeight);
           back(); ok(o);
