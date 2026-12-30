@@ -125,7 +125,10 @@ function patch(r, m) {
   if (!m) return r;
   const bi = (m.BI || [])[0], of = (m.OF || [])[0], la = deHoy(m.LA && m.LA.date) ? px(m.LA) : null, cl = px(m.CL), o = Object.assign({}, r, { src: 'primary' });
   if (la) { o.c = la; if (cl) o.pct_change = (la / cl - 1) * 100; } else if (!(r.c > 0) && cl) { o.c = cl; o.pct_change = 0; } // papel que data912 no tiene: sin operaciones hoy, el cierre anterior
-  const nv = la ? num(m.NV) : 0, ev = la ? num(m.EV) : 0; if (nv && nv > (r.v || 0)) o.v = nv; // volumen nominal de Primary (la misma escala que el v de data912); si data912 no tiene o va atrasado, manda Primary
+  // el volumen de Primary puede ser el de la rueda anterior (la conexión queda abierta de un día a otro y Primary no siempre lo vuelve a mandar): no se usa si es el mismo que había ayer
+  // ni si es más de 3 veces lo que ya informa data912 (pasó el 30/12/2026: TMF27 con 4.062 M de VN de Primary, los de ayer, contra 39 M de data912)
+  const ok = (x, x0) => x && x !== x0 && !(r.v > 0 && x > 3 * r.v);
+  const nv = la && ok(num(m.NV), m._nv0) ? num(m.NV) : 0, ev = la && ok(num(m.EV), m._ev0) ? num(m.EV) : 0; if (nv && nv > (r.v || 0)) o.v = nv; // volumen nominal de Primary (la misma escala que el v de data912); si data912 no tiene o va atrasado, manda Primary
   else if (ev && r.v > 0 && ev > r.v && ev / r.v < 1.5) o.v = ev; // monto de Primary solo si confirma el de data912 (en deuda puede venir en otra escala: por cada 100 nominales o en la moneda del bono)
   if (bi) { o.px_bid = bi.price; o.q_bid = bi.size; }
   if (of) { o.px_ask = of.price; o.q_ask = of.size; }
@@ -177,10 +180,13 @@ export class Feed {
     if (!this.go) this.go = (async () => { await this.lists(); await this.connect(); await this.recSet(); await this.ctx.storage.setAlarm(Date.now() + 60e3); })().catch((e) => { LASTERR = String(e.message || e); this.go = null; return this.ctx.storage.setAlarm(Date.now() + 60e3).catch(() => {}); }); // si falla (login, red), se reintenta en un minuto: si no, la cadena de alarmas se cortaba y la rueda no se grababa hasta que entrara alguien
     return this.go;
   }
+  roll() { // día nuevo: el volumen acumulado de ayer queda como referencia y se borra (si Primary lo vuelve a mandar igual, patch lo descarta)
+    const d = diaBA(Date.now()); if (this.mdD === d) return; if (this.mdD) Object.keys(this.md).forEach((k) => { const x = this.md[k]; x._nv0 = num(x.NV) || x._nv0; x._ev0 = num(x.EV) || x._ev0; delete x.NV; delete x.EV; }); this.mdD = d;
+  }
   onMd(data) {
     let m; try { m = JSON.parse(data); } catch (x) { return; }
     if (m.type !== 'Md' || !m.instrumentId) return;
-    const k = m.instrumentId.symbol, md = m.marketData || {}; this.md[k] = Object.assign(this.md[k] || {}, md); this.lt = Date.now();
+    this.roll(); const k = m.instrumentId.symbol, md = m.marketData || {}; this.md[k] = Object.assign(this.md[k] || {}, md); this.lt = Date.now();
     if (this.a5[k]) { // pedido a demanda (caja de puntas, caución, MERV): 5 niveles; si el mismo papel llega también con 1 nivel (la suscripción general), no pisa la profundidad reciente
       const o = this.md5[k] || (this.md5[k] = {}), deep = ['BI', 'OF'].some((e) => Array.isArray(md[e]) && md[e].length > 1);
       Object.keys(md).forEach((e) => { if ((e === 'BI' || e === 'OF') && !deep && Array.isArray(o[e]) && o[e].length > 1 && Date.now() - (this.t5[k] || 0) < 15000) return; o[e] = md[e]; });
