@@ -5115,10 +5115,10 @@ h = '<tr><th class="l">Ticker</th><th>Tipo</th><th>Vencimiento</th><th>Días</th
   function vjLoad() { if (VJ || vjAsk || !window.VOLX || !window.VOLX.raw) return; vjAsk = true; window.VOLX.raw(function (d) { VJ = d || null; if (VJ && isAct()) later(); VJW.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }); } // data/volumen.json, el mismo archivo de Volumen
   function volDay(ds) { // monto y cierre de cada especie en una rueda guardada
     if (VCACHE[ds]) return VCACHE[ds]; if (!VJ) return null; var j = VJ.dates.indexOf(ds); if (j < 0) return null;
-    var out = {}, t, o, k, acc; for (t in VJ.t) { o = VJ.t[t]; acc = 0; for (k = 0; k < o.i.length; k++) { acc += o.i[k]; if (acc === j) { out[t] = { e: o.e[k] || 0, c: o.c[k] }; break; } if (acc > j) break; } }
+    var out = {}, t, o, k, acc; for (t in VJ.t) { o = VJ.t[t]; acc = 0; for (k = 0; k < o.i.length; k++) { acc += o.i[k]; if (acc === j) { out[t] = { e: o.e[k] || 0, c: o.c[k], v: o.v ? o.v[k] : null }; break; } if (acc > j) break; } }
     return (VCACHE[ds] = out);
   }
-  function volLive() { var q = window.PXQ || {}, out = {}; for (var t in q) if (q[t] && q[t].v > 0 && q[t].c > 0) out[t] = { e: q[t].v * q[t].c / 100, c: q[t].c }; return out; } // lo operado hoy hasta ahora (data912)
+  function volLive() { var q = window.PXQ || {}, out = {}, P = VJ && VJ.dates.length ? volDay(VJ.dates[VJ.dates.length - 1]) : null; for (var t in q) if (q[t] && q[t].v > 0 && q[t].c > 0 && !(P && P[t] && P[t].v === q[t].v)) out[t] = { e: q[t].v * q[t].c / 100, c: q[t].c }; return out; } // lo operado hoy hasta ahora (data912); si el nominal es idéntico al de la última rueda guardada, es el de ayer repetido y no cuenta
   function volAt(ds, M) { // monto y precio de cada especie en la rueda ds hasta el minuto M, del intradiario que guarda la corrida (data/intra_bonos.json: [minuto, precio, volumen nominal acumulado])
     var ib = window.BNIB ? window.BNIB(later) : null, D = ib && ib[ds], out = {}, f = 1e4; if (!D) return null;
     for (var t in D) { var a = D[t], c = 0, v = 0, i; for (i = 0; i < a.length; i++) { if (a[i].length > 2 && a[i][0] < f) f = a[i][0]; if (a[i][0] <= M) { c = a[i][1]; if (a[i].length > 2) v = a[i][2]; } } if (c > 0) out[t] = { e: v * c / 100, c: c }; }
